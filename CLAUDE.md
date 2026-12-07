@@ -33,10 +33,11 @@ The Xcode project uses a *synchronized folder* (Xcode 16+): any `.swift` file ad
 ```
 StudyAbroad/
   StudyAbroadApp.swift      app entry point
-  ContentView.swift         permission gate + tab bar (Memories, Cities, Ratings)
+  ContentView.swift         permission gate + tab bar (Memories, For you, Ratings, Cities)
   Models/                   PhotoMemory (one memory on the map: photo, video, text note or voice note),
                             MemoryEntry (SwiftData: saved memory = Photos pointer + caption, or a note),
-                            CityCluster, Visit (SwiftData: detected visit + rating + recap)
+                            CityCluster, Visit (SwiftData: detected visit + rating + recap + kind of place),
+                            WantToGoPlace (SwiftData: the want-to-go list on For you)
   Services/
     PhotoLibraryScanner     reads geotagged photos/videos from Photos
     UntaggedMediaPlacer     gives GPS-less videos the location of a photo taken within 2 h
@@ -56,7 +57,10 @@ StudyAbroad/
     BackupVisitDetector     backup visit check from significant location changes; VisitDedupe stops doubles
     CitySearch              "Find a city" / Cities tab search (city, country, caption words; on-device only)
     PlaceDetails            which visits + memories belong to one place (for the place page)
-    PlaceNamer              coordinate -> nearest point of interest + suburb + city
+    PlaceNamer              coordinate -> nearest point of interest + suburb + city + kind (category)
+    PlaceKind               Apple Maps categories -> friendly names + Food/Sights/Nightlife + hidden-gem kinds
+    Recommender             ranks For you picks from your ratings; plain reasons (pure, unit-tested)
+    RecommendationSearch    Apple Maps search for a city's places, day trips, pictures (Look Around / map)
   Views/
     Theme                   colours from the Figma mockups, the contrast rule, `.lightSheet()`
     MemoriesMapView         night-style map home screen: City/Country/World switch, search, "Saved to …",
@@ -70,6 +74,7 @@ StudyAbroad/
     CaptureView             "New moment" (＋ on the map): Note (text + voice) / Photo / Video / Upload
     CaptionEditorView       caption any memory, any length (••• or "Add a caption" in the viewer)
     SettingsView            auto-add setting, removed memories, backup save/restore (slider button on the map)
+    ForYouView              "For you" tab: city search, taste card, Worth the detour, 5 sections, want-to-go
     RatingsView             "Your ratings" tab: visits waiting for a rating (inbox), rated places, ＋ = "I was here"
     CityListView            Cities tab (searchable) + CityRow + CitySearchView (magnifier on the map)
     CameraPicker, LocationPickerView, PermissionView, AssetThumbnail (also draws note cards)
@@ -171,6 +176,20 @@ background mode or capability needed, so free signing works). `BackupVisitDetect
 (where the phone last sat still) in UserDefaults, overwritten each time and wiped when permission drops
 below Always. Staying 20 min to 8 h then moving 400 m+ makes a `Visit` with `source = .backup`. A later
 real `CLVisit` for the same time replaces a pending backup visit (never a rated or dismissed one).
+
+## How recommendations work (week 4, Dec 2026)
+
+- Places come from **Apple Maps search (MapKit)**: free, no API key, no server, works with free signing.
+  Only a city's coordinates and words like "cafe" are sent. Google Places / Tripadvisor (ratings, photos,
+  opening hours) can be added later behind the Cloudflare Worker; that needs Varun's go-ahead (Google
+  requires a card on file even for the free allowance).
+- `Recommender` ranks by your own ratings: per-kind average (pulled towards 6.5 when there are few),
+  borrowing from the group (food/sights/nightlife) for unrated kinds; small boost for close places,
+  penalty for chains. Already-visited places (150 m, or same name within 1 km) are left out.
+- Reasons are app-built only: "Similar to AP Bakery, which you rated 9.2" (rating 7+ of the same kind).
+- Hidden gems = non-chain, quieter kinds 2.5-25 km from the centre. Day trips = 40-250 km out.
+- Visits remember their kind (`Visit.categoryRaw`); older rated visits get it looked up once on For you.
+- Want-to-go list (`WantToGoPlace`) is in the backup file.
 
 ## Data model (planned)
 

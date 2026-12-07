@@ -13,7 +13,7 @@ struct StudyAbroadApp: App {
     init() {
         let container: ModelContainer
         do {
-            container = try ModelContainer(for: Visit.self, MemoryEntry.self)
+            container = try ModelContainer(for: Visit.self, MemoryEntry.self, WantToGoPlace.self)
         } catch {
             fatalError("Could not open the app database: \(error)")
         }

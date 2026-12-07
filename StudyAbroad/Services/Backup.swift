@@ -42,12 +42,25 @@ struct BackupFile: Codable, Equatable {
         var rating: Double?
         var recap: String
         var status: String
+        /// Added Dec 2026; older backups don't have it.
+        var category: String?
+    }
+
+    /// A place on your want-to-go list (added Dec 2026; older backups don't have any).
+    struct WantToGo: Codable, Equatable {
+        var name: String
+        var category: String
+        var latitude: Double
+        var longitude: Double
+        var city: String
+        var addedAt: Date
     }
 
     var version: Int = currentVersion
     var exportedAt: Date = .now
     var memories: [Memory] = []
     var visits: [Place] = []
+    var wantToGo: [WantToGo]?
     var autoAddMode: String?
     var autoAddStart: Date?
     var autoAddEnd: Date?
@@ -107,8 +120,14 @@ enum Backup {
             BackupFile.Place(
                 latitude: visit.latitude, longitude: visit.longitude, arrival: visit.arrival,
                 departure: visit.departure, placeName: visit.placeName, area: visit.area, city: visit.city,
-                rating: visit.rating, recap: visit.recap, status: visit.statusRaw
+                rating: visit.rating, recap: visit.recap, status: visit.statusRaw,
+                category: visit.categoryRaw.isEmpty ? nil : visit.categoryRaw
             )
+        }
+        let saved = (try? context.fetch(FetchDescriptor<WantToGoPlace>())) ?? []
+        file.wantToGo = saved.isEmpty ? nil : saved.map {
+            BackupFile.WantToGo(name: $0.name, category: $0.categoryRaw, latitude: $0.latitude,
+                                longitude: $0.longitude, city: $0.city, addedAt: $0.addedAt)
         }
         if let rule {
             file.autoAddMode = rule.mode.rawValue
@@ -187,8 +206,20 @@ enum Backup {
             visit.rating = place.rating.map { min(10, max(0, $0)) }
             visit.recap = place.recap
             visit.statusRaw = place.status
+            visit.categoryRaw = place.category ?? ""
             context.insert(visit)
             result.visitsAdded += 1
+        }
+
+        let saved = (try? context.fetch(FetchDescriptor<WantToGoPlace>())) ?? []
+        for place in file.wantToGo ?? [] {
+            let coordinate = CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)
+            guard CapturePlacement.isUsable(coordinate),
+                  !saved.contains(where: { $0.matches(name: place.name, coordinate: coordinate) })
+            else { continue }
+            let item = WantToGoPlace(name: place.name, category: place.category, coordinate: coordinate, city: place.city)
+            item.addedAt = place.addedAt
+            context.insert(item)
         }
         try? context.save()
         return result

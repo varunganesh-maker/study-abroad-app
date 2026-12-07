@@ -7,6 +7,8 @@ enum PlaceNamer {
         var name: String?
         var area: String?
         var city: String?
+        /// Apple's category id for the place, e.g. "MKPOICategoryCafe".
+        var category: String?
     }
 
     static func lookUp(_ coordinate: CLLocationCoordinate2D) async -> Place {
@@ -30,6 +32,7 @@ enum PlaceNamer {
                 distance(a, from: location) < distance(b, from: location)
             }
             place.name = nearest?.name
+            place.category = nearest?.pointOfInterestCategory?.rawValue
         }
 
         // 3. Nothing nearby: fall back to the street address or suburb.
