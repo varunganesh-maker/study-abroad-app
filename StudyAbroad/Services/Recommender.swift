@@ -129,13 +129,22 @@ enum Recommender {
 
     /// "Inspired by your café & beach ratings": your two best-rated kinds (7 or more).
     static func insight(ratings: [Rated]) -> String {
-        let kinds = Set(ratings.map(\.category)).filter { !PlaceKind.name($0).isEmpty }
-        let liked = kinds
-            .compactMap { kind in taste(for: kind, ratings: ratings).map { (kind, $0) } }
-            .filter { $0.1 >= 7 }
-            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
-            .prefix(2)
-            .map { PlaceKind.name($0.0).lowercased() }
+        struct KindTaste {
+            let kind: String
+            let taste: Double
+        }
+        let kinds: Set<String> = Set(ratings.map(\.category)).filter { !PlaceKind.name($0).isEmpty }
+        var tastes: [KindTaste] = []
+        for kind in kinds {
+            if let value = taste(for: kind, ratings: ratings), value >= 7 {
+                tastes.append(KindTaste(kind: kind, taste: value))
+            }
+        }
+        tastes.sort { (a: KindTaste, b: KindTaste) -> Bool in
+            if a.taste != b.taste { return a.taste > b.taste }
+            return a.kind < b.kind
+        }
+        let liked: [String] = tastes.prefix(2).map { PlaceKind.name($0.kind).lowercased() }
         if liked.isEmpty {
             return ratings.isEmpty
                 ? "Rate places you visit and these picks get more like you."
@@ -188,12 +197,14 @@ enum Recommender {
                 }
                 points += max(0, 0.5 - distance / 20) // up to +0.5 for places close by
             }
-            let kindName = PlaceKind.name(candidate.category).isEmpty
-                ? (candidate.searchLabel.isEmpty ? "Place" : candidate.searchLabel)
-                : PlaceKind.name(candidate.category)
-            let whereText = section == .dayTrips
-                ? "Day trip from \(cityName)"
-                : "\(formatKm(distance)) \(nearYou ? "away" : "from the centre")"
+            var kindName = PlaceKind.name(candidate.category)
+            if kindName.isEmpty { kindName = candidate.searchLabel.isEmpty ? "Place" : candidate.searchLabel }
+            let whereText: String
+            if section == .dayTrips {
+                whereText = "Day trip from \(cityName)"
+            } else {
+                whereText = formatKm(distance) + (nearYou ? " away" : " from the centre")
+            }
             let pick = Pick(candidate: candidate, section: section, score: points,
                             kindLine: "\(kindName) · \(whereText)",
                             reason: reason(for: candidate.category, ratings: ratings))
@@ -205,7 +216,10 @@ enum Recommender {
         }
 
         func best(_ picks: [Pick]) -> [Pick] {
-            picks.sorted { $0.score != $1.score ? $0.score > $1.score : $0.candidate.name < $1.candidate.name }
+            picks.sorted { (a: Pick, b: Pick) -> Bool in
+                if a.score != b.score { return a.score > b.score }
+                return a.candidate.name < b.candidate.name
+            }
         }
 
         // Top pick: the best-scoring place, preferring one your ratings back up.
