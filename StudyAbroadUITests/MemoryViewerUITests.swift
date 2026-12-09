@@ -113,7 +113,10 @@ final class MemoryViewerUITests: XCTestCase {
     }
 
     private func openAllMemoriesOfLatestCity() throws {
-        let latest = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Latest:'")).firstMatch
+        // The card reads "Latest: Sydney", or "You’re in Sydney" when the simulator's location is there.
+        let latest = app.buttons.containing(
+            NSPredicate(format: "label BEGINSWITH 'Latest:' OR label BEGINSWITH %@", "You’re in")
+        ).firstMatch
         try XCTSkipUnless(latest.waitForExistence(timeout: 30), "No geotagged memories in this simulator")
         latest.tap()
         let viewAll = app.buttons["View all"]
