@@ -73,6 +73,11 @@ struct ForYouView: View {
                     .foregroundStyle(.secondary)
                 TextField("Search a city", text: $searchText)
                     .focused($searchFocused)
+                    .onChange(of: searchFocused) { _, isFocused in
+                        searchText = isFocused
+                            ? SearchFieldText.focused(text: searchText, showing: target?.title)
+                            : SearchFieldText.unfocused(text: searchText, showing: target?.title)
+                    }
                     .submitLabel(.search)
                     .autocorrectionDisabled()
                     .onSubmit { Task { await search() } }
