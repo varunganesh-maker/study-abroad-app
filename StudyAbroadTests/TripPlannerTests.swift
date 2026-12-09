@@ -188,3 +188,93 @@ struct PlanRangeTests {
         #expect(PlanTimeParser.parseRange("lunch", on: day, calendar: calendar) == nil)
     }
 }
+
+/// Memories sort themselves into a trip's legs.
+struct TripMemoriesTests {
+    private var calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Australia/Melbourne")!
+        return calendar
+    }()
+    private let melbourne = CLLocationCoordinate2D(latitude: -37.8136, longitude: 144.9631)
+    private let torquay = CLLocationCoordinate2D(latitude: -38.3333, longitude: 144.3167)
+
+    private func date(_ day: Int, _ hour: Int = 12) -> Date {
+        calendar.date(from: DateComponents(year: 2027, month: 2, day: day, hour: hour))!
+    }
+
+    private func memory(_ id: String, day: Int, hour: Int = 12, at place: CLLocationCoordinate2D) -> PhotoMemory {
+        PhotoMemory(id: id, coordinate: place, takenAt: date(day, hour), kind: .photo)
+    }
+
+    @Test func memoriesInsideTheTripGoToTheirLegs() {
+        let span = TripSpan(start: date(14), end: date(18))
+        let all = [memory("before", day: 12, at: melbourne), memory("tram", day: 15, at: melbourne),
+                   memory("coast", day: 17, at: torquay), memory("first", day: 14, hour: 9, at: melbourne)]
+        let mine = TripMemories.memories(in: span, from: all, calendar: calendar)
+        #expect(mine.map(\.id) == ["first", "tram", "coast"])
+
+        let legs = [TripSorter.Leg(index: 0, span: TripSpan(start: date(14), end: date(15)), coordinate: melbourne),
+                    TripSorter.Leg(index: 1, span: TripSpan(start: date(16), end: date(18)), coordinate: torquay)]
+        let chapters = TripMemories.chapters(mine, legs: legs, calendar: calendar)
+        #expect(chapters.map { $0.memories.map(\.id) } == [["first", "tram"], ["coast"]])
+    }
+
+    @Test func noLegsMeansOneChapter() {
+        let mine = [memory("a", day: 15, at: melbourne)]
+        #expect(TripMemories.chapters(mine, legs: [], calendar: calendar).first?.legIndex == -1)
+        #expect(TripMemories.chapters([], legs: [], calendar: calendar).isEmpty)
+    }
+}
+
+/// Memories sort themselves into a trip's legs.
+struct TripMemoriesTests {
+    private var calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Australia/Melbourne")!
+        return calendar
+    }()
+    private let melbourne = CLLocationCoordinate2D(latitude: -37.8136, longitude: 144.9631)
+    private let torquay = CLLocationCoordinate2D(latitude: -38.3333, longitude: 144.3167)
+
+    private func date(_ day: Int, _ hour: Int = 12) -> Date {
+        calendar.date(from: DateComponents(year: 2027, month: 2, day: day, hour: hour))!
+    }
+
+    private func memory(_ id: String, day: Int, hour: Int = 12, at place: CLLocationCoordinate2D) -> PhotoMemory {
+        PhotoMemory(id: id, coordinate: place, takenAt: date(day, hour), kind: .photo)
+    }
+
+    @Test func memoriesInsideTheTripGoToTheirLegs() {
+        let span = TripSpan(start: date(14), end: date(18))
+        let all = [memory("before", day: 12, at: melbourne), memory("tram", day: 15, at: melbourne),
+                   memory("coast", day: 17, at: torquay), memory("first", day: 14, hour: 9, at: melbourne)]
+        let mine = TripMemories.memories(in: span, from: all, calendar: calendar)
+        #expect(mine.map(\.id) == ["first", "tram", "coast"])
+
+        let legs = [TripSorter.Leg(index: 0, span: TripSpan(start: date(14), end: date(15)), coordinate: melbourne),
+                    TripSorter.Leg(index: 1, span: TripSpan(start: date(16), end: date(18)), coordinate: torquay)]
+        let chapters = TripMemories.chapters(mine, legs: legs, calendar: calendar)
+        #expect(chapters.map { $0.memories.map(\.id) } == [["first", "tram"], ["coast"]])
+    }
+
+    @Test func noLegsMeansOneChapter() {
+        let mine = [memory("a", day: 15, at: melbourne)]
+        #expect(TripMemories.chapters(mine, legs: [], calendar: calendar).first?.legIndex == -1)
+        #expect(TripMemories.chapters([], legs: [], calendar: calendar).isEmpty)
+    }
+}
+
+/// The recap's app-written words.
+struct RecapTextTests {
+    @Test func headlineGoesFromFirstToLastLeg() {
+        #expect(RecapText.headline(tripName: "Melbourne & GOR", legNames: ["Melbourne", "Great Ocean Road"]) == "From Melbourne to Great Ocean Road")
+        #expect(RecapText.headline(tripName: "Hobart weekend", legNames: ["Hobart"]) == "Hobart weekend")
+        #expect(RecapText.headline(tripName: "", legNames: []) == "A trip worth keeping")
+    }
+
+    @Test func introCountsWhatYouHave() {
+        #expect(RecapText.intro(days: 5, legs: 2, memories: 12, isFinished: false) == "5 days, 2 legs and 12 memories so far.")
+        #expect(RecapText.intro(days: 1, legs: 0, memories: 1, isFinished: true) == "1 day and 1 memory.")
+    }
+}
