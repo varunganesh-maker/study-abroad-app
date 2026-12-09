@@ -36,7 +36,6 @@ struct MemoriesMapView: View {
                 // The map screen is always dark, so its text is always light (see the contrast rule in Theme).
                 .environment(\.colorScheme, .dark)
                 .toolbar(.hidden, for: .navigationBar)
-                .toolbarColorScheme(.dark, for: .tabBar)
                 .navigationTitle("Memories") // used as the back button label on the city page
                 .navigationDestination(for: CityCluster.self) { city in
                     CityStoryView(city: city)
