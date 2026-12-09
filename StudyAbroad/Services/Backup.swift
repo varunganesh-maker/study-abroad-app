@@ -6,7 +6,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// A backup of everything the app adds on top of your camera roll: captions, notes (with voice
-/// recordings), removed memories, ratings and recaps, and the auto-add setting.
+/// recordings), removed memories, ratings and recaps, the want-to-go list, trips, and the auto-add setting.
 /// Photos and videos themselves are NOT in it (they're already in Photos / iCloud Photos).
 ///
 /// Without the paid developer account there's no iCloud sync, so this file is the safety net:
@@ -56,11 +56,59 @@ struct BackupFile: Codable, Equatable {
         var addedAt: Date
     }
 
+    /// A trip with its legs, itinerary and highlights (added Dec 2026; older backups don't have any).
+    struct TripRecord: Codable, Equatable {
+        struct Leg: Codable, Equatable {
+            var order: Int
+            var name: String
+            var country: String
+            var countryCode: String
+            var latitude: Double
+            var longitude: Double
+            var startDate: Date
+            var endDate: Date
+            var isStop: Bool
+            var theme: String
+        }
+
+        struct Event: Codable, Equatable {
+            var id: UUID
+            var start: Date
+            var end: Date
+            var title: String
+            var placeName: String
+            var latitude: Double?
+            var longitude: Double?
+            var note: String
+            var photoKeys: [String]
+            var fromWantToGo: Bool
+        }
+
+        struct Star: Codable, Equatable {
+            var kind: String
+            var key: String
+            var addedAt: Date
+        }
+
+        var id: UUID
+        var name: String
+        var startDate: Date
+        var endDate: Date
+        var coverAssetID: String
+        var coverStyle: String
+        var companions: [String]
+        var createdAt: Date
+        var legs: [Leg]
+        var events: [Event]
+        var highlights: [Star]
+    }
+
     var version: Int = currentVersion
     var exportedAt: Date = .now
     var memories: [Memory] = []
     var visits: [Place] = []
     var wantToGo: [WantToGo]?
+    var trips: [TripRecord]?
     var autoAddMode: String?
     var autoAddStart: Date?
     var autoAddEnd: Date?
@@ -129,6 +177,7 @@ enum Backup {
             BackupFile.WantToGo(name: $0.name, category: $0.categoryRaw, latitude: $0.latitude,
                                 longitude: $0.longitude, city: $0.city, addedAt: $0.addedAt)
         }
+        file.trips = tripRecords(context: context)
         if let rule {
             file.autoAddMode = rule.mode.rawValue
             file.autoAddStart = rule.start
@@ -221,8 +270,85 @@ enum Backup {
             item.addedAt = place.addedAt
             context.insert(item)
         }
+
+        restoreTrips(file.trips ?? [], into: context)
         try? context.save()
         return result
+    }
+
+    // MARK: Trips
+
+    private static func tripRecords(context: ModelContext) -> [BackupFile.TripRecord]? {
+        let trips = (try? context.fetch(FetchDescriptor<Trip>())) ?? []
+        guard !trips.isEmpty else { return nil }
+        let legs = (try? context.fetch(FetchDescriptor<TripLeg>())) ?? []
+        let events = (try? context.fetch(FetchDescriptor<ItineraryItem>())) ?? []
+        let stars = (try? context.fetch(FetchDescriptor<TripHighlight>())) ?? []
+        return trips.sorted { $0.startDate < $1.startDate }.map { trip in
+            BackupFile.TripRecord(
+                id: trip.id, name: trip.name, startDate: trip.startDate, endDate: trip.endDate,
+                coverAssetID: trip.coverAssetID, coverStyle: trip.coverStyleRaw, companions: trip.companions,
+                createdAt: trip.createdAt,
+                legs: legs.filter { $0.tripID == trip.id }.sorted { $0.order < $1.order }.map {
+                    .init(order: $0.order, name: $0.name, country: $0.country, countryCode: $0.countryCode,
+                          latitude: $0.latitude, longitude: $0.longitude, startDate: $0.startDate,
+                          endDate: $0.endDate, isStop: $0.isStop, theme: $0.themeRaw)
+                },
+                events: events.filter { $0.tripID == trip.id }.sorted { $0.start < $1.start }.map {
+                    .init(id: $0.id, start: $0.start, end: $0.end, title: $0.title, placeName: $0.placeName,
+                          latitude: $0.latitude, longitude: $0.longitude, note: $0.note,
+                          photoKeys: $0.photoKeys, fromWantToGo: $0.fromWantToGo)
+                },
+                highlights: stars.filter { $0.tripID == trip.id }.map {
+                    .init(kind: $0.kindRaw, key: $0.key, addedAt: $0.addedAt)
+                }
+            )
+        }
+    }
+
+    /// Adds trips that aren't on the phone yet (matched by id); trips already here are left alone.
+    private static func restoreTrips(_ records: [BackupFile.TripRecord], into context: ModelContext) {
+        let existing = Set(((try? context.fetch(FetchDescriptor<Trip>())) ?? []).map(\.id))
+        for record in records where !existing.contains(record.id) {
+            let trip = Trip(name: record.name, startDate: record.startDate, endDate: record.endDate)
+            trip.id = record.id
+            trip.coverAssetID = record.coverAssetID
+            trip.coverStyleRaw = Trip.CoverStyle(rawValue: record.coverStyle)?.rawValue ?? Trip.CoverStyle.photoAndMap.rawValue
+            trip.companions = record.companions
+            trip.createdAt = record.createdAt
+            context.insert(trip)
+            for leg in record.legs {
+                let coordinate = CLLocationCoordinate2D(latitude: leg.latitude, longitude: leg.longitude)
+                guard CapturePlacement.isUsable(coordinate) else { continue }
+                let item = TripLeg(tripID: trip.id, order: leg.order, name: leg.name, coordinate: coordinate,
+                                   startDate: leg.startDate, endDate: leg.endDate)
+                item.country = leg.country
+                item.countryCode = leg.countryCode
+                item.isStop = leg.isStop
+                item.themeRaw = leg.theme
+                context.insert(item)
+            }
+            for event in record.events {
+                let item = ItineraryItem(tripID: trip.id, start: event.start, end: event.end, title: event.title)
+                item.id = event.id
+                item.placeName = event.placeName
+                if let lat = event.latitude, let lon = event.longitude,
+                   CapturePlacement.isUsable(CLLocationCoordinate2D(latitude: lat, longitude: lon)) {
+                    item.latitude = lat
+                    item.longitude = lon
+                }
+                item.note = event.note
+                item.photoKeys = event.photoKeys
+                item.fromWantToGo = event.fromWantToGo
+                context.insert(item)
+            }
+            for star in record.highlights {
+                guard let kind = TripHighlight.Kind(rawValue: star.kind) else { continue }
+                let item = TripHighlight(tripID: trip.id, kind: kind, key: star.key)
+                item.addedAt = star.addedAt
+                context.insert(item)
+            }
+        }
     }
 
     /// "note-" followed by a UUID, nothing else (so it can't point outside the voice notes folder).

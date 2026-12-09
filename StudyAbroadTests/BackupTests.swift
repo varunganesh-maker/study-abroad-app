@@ -19,7 +19,7 @@ struct BackupTests {
 
     private func freshContext() throws -> ModelContext {
         let container = try ModelContainer(
-            for: MemoryEntry.self, Visit.self, WantToGoPlace.self,
+            for: MemoryEntry.self, Visit.self, WantToGoPlace.self, Trip.self, TripLeg.self, ItineraryItem.self, TripHighlight.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         containers.all.append(container)
@@ -189,5 +189,33 @@ struct BackupTests {
         #expect(throws: (any Error).self) {
             try BackupFile.decode(Data("{\"hello\": 1}".utf8))
         }
+    }
+
+    @Test func tripsWithLegsPlansAndStarsSurviveABackup() throws {
+        let phone = try freshContext()
+        let trip = Trip(name: "Melbourne & Great Ocean Road", startDate: noon, endDate: noon.addingTimeInterval(4 * 86_400))
+        trip.companions = ["Sam", "Priya"]
+        trip.coverStyle = .photo
+        phone.insert(trip)
+        phone.insert(TripLeg(tripID: trip.id, order: 0, name: "Melbourne", coordinate: sydney,
+                             startDate: noon, endDate: noon.addingTimeInterval(86_400)))
+        let plan = ItineraryItem(tripID: trip.id, start: noon, end: noon.addingTimeInterval(3600), title: "Brunch")
+        plan.photoKeys = ["photo-1", "photo-2"]
+        phone.insert(plan)
+        phone.insert(TripHighlight(tripID: trip.id, kind: .event, key: plan.id.uuidString))
+        try phone.save()
+
+        let file = try BackupFile.decode(try Backup.make(context: phone).encoded())
+        let fresh = try freshContext()
+        _ = Backup.restore(file, into: fresh)
+        _ = Backup.restore(file, into: fresh) // restoring twice doesn't duplicate
+
+        let trips = try fresh.fetch(FetchDescriptor<Trip>())
+        #expect(trips.count == 1)
+        #expect(trips.first?.companions == ["Sam", "Priya"])
+        #expect(trips.first?.coverStyle == .photo)
+        #expect(try fresh.fetch(FetchDescriptor<TripLeg>()).map(\.name) == ["Melbourne"])
+        #expect(try fresh.fetch(FetchDescriptor<ItineraryItem>()).first?.photoKeys == ["photo-1", "photo-2"])
+        #expect(try fresh.fetch(FetchDescriptor<TripHighlight>()).first?.key == plan.id.uuidString)
     }
 }
