@@ -3,11 +3,6 @@ import SwiftUI
 // Placeholders for the trip pages still being built (Dec 9). Each is replaced by its real screen
 // from the Figma "Trips" page: Itinerary (24-hour day), Moments, Highlights, Recap.
 
-struct ItineraryView: View {
-    let trip: Trip
-    var body: some View { ComingSoonPage(title: "Itinerary", label: "Daybook") }
-}
-
 struct MomentsView: View {
     let trip: Trip
     var body: some View { ComingSoonPage(title: "Moments", label: "Field notes") }

@@ -249,3 +249,28 @@ enum TripText {
         return "Day \(index) of \(days.count)"
     }
 }
+
+extension PlanTimeParser {
+    /// "14:00 – 16:00", "2pm-4pm", "9 to 11", or just "9:30" (lasts an hour).
+    static func parseRange(_ text: String, on day: Date, calendar: Calendar = .current) -> (start: Date, end: Date)? {
+        let normalized = text.lowercased()
+            .replacingOccurrences(of: "–", with: "-")
+            .replacingOccurrences(of: "—", with: "-")
+            .replacingOccurrences(of: " to ", with: "-")
+        let parts = normalized.split(separator: "-", omittingEmptySubsequences: true).map(String.init)
+        guard (1...2).contains(parts.count), var start = parse(parts[0], on: day, calendar: calendar) else { return nil }
+        guard parts.count == 2 else { return (start, start.addingTimeInterval(3600)) }
+        guard var end = parse(parts[1], on: day, calendar: calendar) else { return nil }
+        // "2-4pm": the first time takes the second one's pm.
+        if parts[1].contains("p"), !parts[0].contains("a"), !parts[0].contains("p"),
+           let hour = Int(parts[0].trimmingCharacters(in: .whitespaces)), (1...11).contains(hour),
+           let pm = calendar.date(byAdding: .hour, value: 12, to: start), pm < end {
+            start = pm
+        }
+        // Past midnight ("22:00-01:00") ends at the end of the day: the grid shows one day.
+        if end <= start {
+            end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: day)) ?? start.addingTimeInterval(3600)
+        }
+        return (start, end)
+    }
+}

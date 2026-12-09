@@ -165,3 +165,26 @@ struct TripTextTests {
         #expect(TripText.dayOf(span, now: date(2027, 2, 15), calendar: calendar) == "Day 2 of 5")
     }
 }
+
+/// Typing "14:00 – 16:00" in Add a plan.
+struct PlanRangeTests {
+    private var calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Australia/Melbourne")!
+        return calendar
+    }()
+
+    private func at(_ hour: Int, _ minute: Int = 0, day: Int = 16) -> Date {
+        calendar.date(from: DateComponents(year: 2027, month: 2, day: day, hour: hour, minute: minute))!
+    }
+
+    @Test func parsesRanges() {
+        let day = at(0)
+        #expect(PlanTimeParser.parseRange("14:00 – 16:00", on: day, calendar: calendar)! == (at(14), at(16)))
+        #expect(PlanTimeParser.parseRange("2-4pm", on: day, calendar: calendar)! == (at(14), at(16)))
+        #expect(PlanTimeParser.parseRange("9 to 11:30", on: day, calendar: calendar)! == (at(9), at(11, 30)))
+        #expect(PlanTimeParser.parseRange("9:30", on: day, calendar: calendar)! == (at(9, 30), at(10, 30)))
+        #expect(PlanTimeParser.parseRange("22:00-01:00", on: day, calendar: calendar)! == (at(22), at(0, day: 17)))
+        #expect(PlanTimeParser.parseRange("lunch", on: day, calendar: calendar) == nil)
+    }
+}
