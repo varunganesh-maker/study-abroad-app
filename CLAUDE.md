@@ -33,11 +33,12 @@ The Xcode project uses a *synchronized folder* (Xcode 16+): any `.swift` file ad
 ```
 StudyAbroad/
   StudyAbroadApp.swift      app entry point
-  ContentView.swift         permission gate + tab bar (Memories, For you, Ratings, Cities)
+  ContentView.swift         permission gate + tab bar (Memories, For you, Ratings, Trips)
   Models/                   PhotoMemory (one memory on the map: photo, video, text note or voice note),
                             MemoryEntry (SwiftData: saved memory = Photos pointer + caption, or a note),
                             CityCluster, Visit (SwiftData: detected visit + rating + recap + kind of place),
-                            WantToGoPlace (SwiftData: the want-to-go list on For you)
+                            WantToGoPlace (SwiftData: the want-to-go list on For you),
+                            Trip, TripLeg, ItineraryItem, TripHighlight (SwiftData: trips, linked by tripID)
   Services/
     PhotoLibraryScanner     reads geotagged photos/videos from Photos
     UntaggedMediaPlacer     gives GPS-less videos the location of a photo taken within 2 h
@@ -61,6 +62,7 @@ StudyAbroad/
     PlaceKind               Apple Maps categories -> friendly names + Food/Sights/Nightlife + hidden-gem kinds
     Recommender             ranks For you picks from your ratings; plain reasons (pure, unit-tested)
     RecommendationSearch    Apple Maps search for a city's places, day trips, pictures (Look Around / map)
+    TripPlanner             trip dates, Current/Upcoming/Past, memories -> legs, 24-hour day grid, typed times (pure, tested)
   Views/
     Theme                   colours from the Figma mockups, the contrast rule, `.lightSheet()`
     MemoriesMapView         night-style map home screen: City/Country/World switch, search, "Saved to …",
@@ -76,7 +78,10 @@ StudyAbroad/
     SettingsView            auto-add setting, removed memories, backup save/restore (slider button on the map)
     ForYouView              "For you" tab: city search, taste card, Worth the detour, 5 sections, want-to-go
     RatingsView             "Your ratings" tab: visits waiting for a rating (inbox), rated places, ＋ = "I was here"
-    CityListView            Cities tab (searchable) + CityRow + CitySearchView (magnifier on the map)
+    CityListView            searchable city list + CityRow + CitySearchView (magnifier on the map)
+    Trips/                  the "Field Journal" Trips screens (Figma page "Trips"; PNG exports in project files
+                            designs/trips/): JournalTheme (dark/light palette, shared pieces), TripsView (tab),
+                            NewTripView, TripPageView, TripCoverView (+ cover options), JournalSettingsView
     CameraPicker, LocationPickerView, PermissionView, AssetThumbnail (also draws note cards)
 StudyAbroadTests/           unit tests (Swift Testing), no photos needed; CI runs these
 StudyAbroadUITests/         UI tests (XCTest) driving the app; need photos in the simulator

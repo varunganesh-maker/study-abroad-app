@@ -208,3 +208,44 @@ enum TripSuggestion {
         return !trips.contains { $0.contains(now, calendar: calendar) }
     }
 }
+
+/// Words shown on trip cards: "Feb 14–18", "Victoria, Australia", "Day 2 of 5".
+enum TripText {
+    /// "Feb 14–18", "Feb 28 – Mar 3", "Dec 30, 2026 – Jan 2, 2027".
+    static func dates(_ span: TripSpan, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        let start = calendar.startOfDay(for: span.start), end = calendar.startOfDay(for: max(span.start, span.end))
+        let sameYear = calendar.component(.year, from: start) == calendar.component(.year, from: end)
+        let sameMonth = sameYear && calendar.component(.month, from: start) == calendar.component(.month, from: end)
+        func format(_ date: Date, _ template: String) -> String {
+            let formatter = DateFormatter()
+            formatter.calendar = calendar
+            formatter.timeZone = calendar.timeZone
+            formatter.locale = locale
+            formatter.setLocalizedDateFormatFromTemplate(template)
+            return formatter.string(from: date)
+        }
+        if start == end { return format(start, "MMMd") }
+        if sameMonth { return "\(format(start, "MMMd"))–\(calendar.component(.day, from: end))" }
+        if sameYear { return "\(format(start, "MMMd")) – \(format(end, "MMMd"))" }
+        return "\(format(start, "yMMMd")) – \(format(end, "yMMMd"))"
+    }
+
+    /// "Victoria, Australia" when every leg is in one region, else just the country,
+    /// else the countries joined ("Australia & New Zealand").
+    static func area(regions: [String], countries: [String]) -> String {
+        let regionSet = Array(NSOrderedSet(array: regions.filter { !$0.isEmpty })) as? [String] ?? []
+        let countrySet = Array(NSOrderedSet(array: countries.filter { !$0.isEmpty })) as? [String] ?? []
+        if countrySet.count > 1 { return countrySet.joined(separator: " & ") }
+        let country = countrySet.first ?? ""
+        if regionSet.count == 1 { return [regionSet[0], country].filter { !$0.isEmpty }.joined(separator: ", ") }
+        return country
+    }
+
+    /// "Day 2 of 5" for a live trip.
+    static func dayOf(_ span: TripSpan, now: Date = .now, calendar: Calendar = .current) -> String {
+        let days = span.days(calendar: calendar)
+        let today = calendar.startOfDay(for: now)
+        let index = (days.firstIndex(of: today) ?? 0) + 1
+        return "Day \(index) of \(days.count)"
+    }
+}

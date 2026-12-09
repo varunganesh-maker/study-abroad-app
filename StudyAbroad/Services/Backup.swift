@@ -61,6 +61,7 @@ struct BackupFile: Codable, Equatable {
         struct Leg: Codable, Equatable {
             var order: Int
             var name: String
+            var region: String?
             var country: String
             var countryCode: String
             var latitude: Double
@@ -96,6 +97,7 @@ struct BackupFile: Codable, Equatable {
         var endDate: Date
         var coverAssetID: String
         var coverStyle: String
+        var places: String?
         var companions: [String]
         var createdAt: Date
         var legs: [Leg]
@@ -287,10 +289,10 @@ enum Backup {
         return trips.sorted { $0.startDate < $1.startDate }.map { trip in
             BackupFile.TripRecord(
                 id: trip.id, name: trip.name, startDate: trip.startDate, endDate: trip.endDate,
-                coverAssetID: trip.coverAssetID, coverStyle: trip.coverStyleRaw, companions: trip.companions,
+                coverAssetID: trip.coverAssetID, coverStyle: trip.coverStyleRaw, places: trip.placesText, companions: trip.companions,
                 createdAt: trip.createdAt,
                 legs: legs.filter { $0.tripID == trip.id }.sorted { $0.order < $1.order }.map {
-                    .init(order: $0.order, name: $0.name, country: $0.country, countryCode: $0.countryCode,
+                    .init(order: $0.order, name: $0.name, region: $0.region, country: $0.country, countryCode: $0.countryCode,
                           latitude: $0.latitude, longitude: $0.longitude, startDate: $0.startDate,
                           endDate: $0.endDate, isStop: $0.isStop, theme: $0.themeRaw)
                 },
@@ -314,6 +316,7 @@ enum Backup {
             trip.id = record.id
             trip.coverAssetID = record.coverAssetID
             trip.coverStyleRaw = Trip.CoverStyle(rawValue: record.coverStyle)?.rawValue ?? Trip.CoverStyle.photoAndMap.rawValue
+            trip.placesText = record.places ?? ""
             trip.companions = record.companions
             trip.createdAt = record.createdAt
             context.insert(trip)
@@ -322,6 +325,7 @@ enum Backup {
                 guard CapturePlacement.isUsable(coordinate) else { continue }
                 let item = TripLeg(tripID: trip.id, order: leg.order, name: leg.name, coordinate: coordinate,
                                    startDate: leg.startDate, endDate: leg.endDate)
+                item.region = leg.region ?? ""
                 item.country = leg.country
                 item.countryCode = leg.countryCode
                 item.isStop = leg.isStop

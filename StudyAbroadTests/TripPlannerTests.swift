@@ -131,3 +131,37 @@ struct TripPlannerTests {
         #expect(!TripSuggestion.shouldSuggest(city: nil, homeCity: "Sydney", trips: [], dismissedCities: [], now: now, calendar: calendar))
     }
 }
+
+/// The words on trip cards.
+struct TripTextTests {
+    private var calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Australia/Sydney")!
+        return calendar
+    }()
+    private let us = Locale(identifier: "en_US")
+
+    private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 10))!
+    }
+
+    @Test func datesReadNaturally() {
+        #expect(TripText.dates(TripSpan(start: date(2027, 2, 14), end: date(2027, 2, 18)), calendar: calendar, locale: us) == "Feb 14–18")
+        #expect(TripText.dates(TripSpan(start: date(2027, 2, 28), end: date(2027, 3, 3)), calendar: calendar, locale: us) == "Feb 28 – Mar 3")
+        #expect(TripText.dates(TripSpan(start: date(2027, 3, 7), end: date(2027, 3, 7)), calendar: calendar, locale: us) == "Mar 7")
+        #expect(TripText.dates(TripSpan(start: date(2026, 12, 30), end: date(2027, 1, 2)), calendar: calendar, locale: us)
+            == "Dec 30, 2026 – Jan 2, 2027")
+    }
+
+    @Test func areaUsesRegionOnlyWhenThereIsOne() {
+        #expect(TripText.area(regions: ["Victoria", "Victoria"], countries: ["Australia", "Australia"]) == "Victoria, Australia")
+        #expect(TripText.area(regions: ["Victoria", "Tasmania"], countries: ["Australia", "Australia"]) == "Australia")
+        #expect(TripText.area(regions: ["Victoria", ""], countries: ["Australia", "New Zealand"]) == "Australia & New Zealand")
+        #expect(TripText.area(regions: [], countries: []) == "")
+    }
+
+    @Test func dayOfCountsFromOne() {
+        let span = TripSpan(start: date(2027, 2, 14), end: date(2027, 2, 18))
+        #expect(TripText.dayOf(span, now: date(2027, 2, 15), calendar: calendar) == "Day 2 of 5")
+    }
+}

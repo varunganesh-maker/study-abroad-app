@@ -23,6 +23,8 @@ final class Trip {
     var coverAssetID: String = ""
     /// See `CoverStyle`.
     var coverStyleRaw: String = CoverStyle.photoAndMap.rawValue
+    /// The "Places" line on New trip, as typed, e.g. "Melbourne, Torquay, Port Campbell".
+    var placesText: String = ""
     /// Who you're travelling with, one name per line.
     var companionsText: String = ""
     var createdAt: Date = Date.now
@@ -66,6 +68,8 @@ final class TripLeg {
     var order: Int = 0
     /// e.g. "Melbourne" or "Twelve Apostles".
     var name: String = ""
+    /// State or region, e.g. "Victoria" (shown on the trip card: "Victoria, Australia").
+    var region: String = ""
     var country: String = ""
     /// ISO code, e.g. "AU". Picks the leg's default theme in Moments.
     var countryCode: String = ""

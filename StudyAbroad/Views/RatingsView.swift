@@ -59,6 +59,20 @@ struct RatingsView: View {
                 } header: {
                     Text("Recently remembered")
                 }
+
+                #if DEBUG
+                Section {
+                    // Only in builds run from Xcode: pretend you just spent an hour where you are now,
+                    // so you can try "You've been here" without walking anywhere.
+                    Button("Test visit", systemImage: "mappin.and.ellipse") {
+                        let surryHills = CLLocationCoordinate2D(latitude: -33.8862, longitude: 151.2108)
+                        let here = CLLocationManager().location?.coordinate ?? surryHills
+                        visits.record(coordinate: here, arrival: .now.addingTimeInterval(-55 * 60), departure: .now)
+                    }
+                } footer: {
+                    Text("Debug builds only.")
+                }
+                #endif
             }
             .listStyle(.insetGrouped)
             .toolbar(.hidden, for: .navigationBar)
