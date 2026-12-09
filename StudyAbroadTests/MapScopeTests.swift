@@ -40,6 +40,15 @@ struct MapScopeTests {
         #expect(MapScope.countryRegion("australia", cities: []) != nil)
     }
 
+    /// Seen in the simulator: on the Australia view the Sydney pin sat on the right edge, half cut off.
+    @Test func australiaLeavesRoomAroundTheEastCoast() throws {
+        let region = try #require(MapScope.countryRegion("Australia", cities: []))
+        let east = region.center.longitude + region.span.longitudeDelta / 2
+        let west = region.center.longitude - region.span.longitudeDelta / 2
+        #expect(east - 153.6 >= 3, "Byron Bay / Brisbane need room before the right edge")
+        #expect(113.2 - west >= 3, "Perth's coast needs room before the left edge")
+    }
+
     @Test func unknownCountryFitsItsCitiesWithMinimumSpan() throws {
         let a = city("Aville", country: "Freedonia", lat: 10, lon: 20)
         let b = city("Bville", country: "Freedonia", lat: 12, lon: 24)

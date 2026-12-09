@@ -64,7 +64,7 @@ enum MapScope: String, CaseIterable, Identifiable {
                                span: MKCoordinateSpan(latitudeDelta: dLat, longitudeDelta: dLon))
         }
         return [
-            "australia": region(-27.5, 134, 40, 42),
+            "australia": region(-27.5, 134, 40, 48),
             "new zealand": region(-41, 173, 15, 15),
             "united states": region(38.5, -97, 28, 60),
             "canada": region(57, -96, 35, 70),
