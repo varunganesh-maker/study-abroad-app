@@ -69,6 +69,7 @@ struct ScrapbookPageEditor: View {
                     Text("\(page.template.name) shows \(page.template.capacity == 1 ? "1 memory" : "up to \(page.template.capacity)"). Drag to reorder; the first ones show. Removing one here never deletes it.")
                 }
             }
+            .environment(\.editMode, .constant(.active))
             .navigationTitle("Edit page")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -104,7 +105,7 @@ struct ScrapbookPageEditor: View {
             }
             .frame(width: 82, height: 64)
             .foregroundStyle(isOn ? Color.white : Color.primary)
-            .background(isOn ? Color(hex: 0x70491E) : Color(.secondarySystemBackground),
+            .background(isOn ? JournalPalette.light.accent : Color(.secondarySystemBackground),
                         in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -118,7 +119,7 @@ struct ScrapbookPageEditor: View {
                 .opacity(shown ? 1 : 0.5)
             VStack(alignment: .leading, spacing: 2) {
                 let caption = store.caption(for: memory.id).trimmingCharacters(in: .whitespacesAndNewlines)
-                Text(caption.isEmpty ? memory.kindName : String(caption.prefix { $0 != "\n" }))
+                Text(caption.isEmpty ? memory.kindName : caption.firstLine)
                     .lineLimit(1)
                 Text(shown ? (memory.takenAt?.formatted(date: .abbreviated, time: .shortened) ?? memory.kindName)
                            : "Not shown on this template")
@@ -207,11 +208,11 @@ struct ScrapbookMemoryPicker: View {
                             .font(.caption.weight(.bold))
                             .foregroundStyle(.white)
                             .frame(width: 26, height: 26)
-                            .background(Color(hex: 0x70491E), in: Circle())
+                            .background(JournalPalette.light.accent, in: Circle())
                             .padding(6)
                     }
                 }
-                .overlay { if order != nil { Rectangle().strokeBorder(Color(hex: 0x70491E), lineWidth: 3) } }
+                .overlay { if order != nil { Rectangle().strokeBorder(JournalPalette.light.accent, lineWidth: 3) } }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(memory.kindName)

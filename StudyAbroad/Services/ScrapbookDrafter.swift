@@ -118,6 +118,16 @@ enum ScrapbookMaker {
         return book
     }
 
+    /// A trip's scrapbook, drafted from the trip's dates with its starred memories first.
+    @discardableResult
+    static func create(trip: Trip, title: String = "", highlights: [TripHighlight], store: MemoryStore,
+                       into context: ModelContext) -> Scrapbook {
+        create(title: title.isEmpty ? trip.name : title, period: trip.span, tripID: trip.id,
+               memories: store.cities.flatMap(\.memories),
+               starred: Set(highlights.filter { $0.tripID == trip.id && $0.kind == .memory }.map(\.key)),
+               captioned: ScrapbookMemories.captioned(store), into: context)
+    }
+
     /// Deletes a scrapbook and its pages (the photos and notes themselves are untouched).
     static func delete(_ book: Scrapbook, context: ModelContext) {
         let id = book.id

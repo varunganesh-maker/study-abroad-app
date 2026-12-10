@@ -55,6 +55,11 @@ struct ScrapbookView: View {
             }
         }
         .onAppear { if current == nil { current = pages.first?.id } }
+        // The page you were on was deleted: go back to the first one.
+        .onChange(of: pages.map(\.id)) { _, ids in
+            if let current, ids.contains(current) { return }
+            current = ids.first
+        }
         .sheet(item: $editing) { page in
             ScrapbookPageEditor(page: page, scrapbook: scrapbook)
         }

@@ -76,7 +76,7 @@ struct ScrapbookPageView: View {
         return LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
             ForEach(0..<slots, id: \.self) { index in
                 let memory = index < shown.count ? shown[index] : nil
-                ScrapbookPolaroid(memory: memory, caption: memory.map { firstLine(caption($0.id)) } ?? "",
+                ScrapbookPolaroid(memory: memory, caption: memory.map { caption($0.id).firstLine } ?? "",
                                   tilt: [-3, 2.5, 2, -2][index], open: { if let memory { open(memory) } else { edit() } })
             }
         }
@@ -103,7 +103,7 @@ struct ScrapbookPageView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .onTapGesture(perform: edit)
             if let photoMemory {
-                ScrapbookPolaroid(memory: photoMemory, caption: firstLine(caption(photoMemory.id)), tilt: 2,
+                ScrapbookPolaroid(memory: photoMemory, caption: caption(photoMemory.id).firstLine, tilt: 2,
                                   open: { open(photoMemory) })
                     .frame(maxWidth: 200)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -149,7 +149,7 @@ struct ScrapbookPageView: View {
 
     private func captionLines(_ memory: PhotoMemory, titleFont: Font) -> some View {
         let text = caption(memory.id).trimmingCharacters(in: .whitespacesAndNewlines)
-        let title = firstLine(text)
+        let title = text.firstLine
         let rest = text.dropFirst(title.count).trimmingCharacters(in: .whitespacesAndNewlines)
         return VStack(alignment: .leading, spacing: 4) {
             JournalLabel([memory.takenAt?.formatted(.dateTime.month(.abbreviated).day()), memory.kindName]
@@ -163,14 +163,10 @@ struct ScrapbookPageView: View {
         }
     }
 
-    private func firstLine(_ text: String) -> String {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return String(trimmed.prefix { $0 != "\n" })
-    }
 }
 
 /// Field kit "Divider": "02 / Great Ocean Road" on a sea-glass card (dark, so light text in both themes).
-struct ScrapbookDivider: View {
+private struct ScrapbookDivider: View {
     let number: Int
     let title: String
 
@@ -239,5 +235,13 @@ private struct PlayBadge: View {
             .frame(width: 44, height: 44)
             .background(Color(hex: 0x1C2A38).opacity(0.85), in: Circle())
             .accessibilityHidden(true)
+    }
+}
+
+extension String {
+    /// The first line, without spaces around it ("Blue hour, Flinders" from a two-line caption).
+    var firstLine: String {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(trimmed.prefix { !$0.isNewline })
     }
 }

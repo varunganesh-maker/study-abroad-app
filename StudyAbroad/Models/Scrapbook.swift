@@ -70,7 +70,7 @@ final class ScrapbookPage {
 
 /// Page layouts, all built from the "Field kit" pieces in Varun's Figma (card, washi tape, divider,
 /// Moments polaroids).
-enum ScrapbookTemplate: String, CaseIterable, Codable {
+enum ScrapbookTemplate: String, CaseIterable {
     /// One big taped photo, the title and the dates.
     case cover
     /// One photo or video, large, with its caption.

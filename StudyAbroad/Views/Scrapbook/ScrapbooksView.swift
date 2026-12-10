@@ -198,10 +198,7 @@ struct NewScrapbookView: View {
         switch source {
         case .trip:
             guard let trip else { return }
-            book = ScrapbookMaker.create(title: typed.isEmpty ? trip.name : typed, period: trip.span, tripID: trip.id,
-                                         memories: store.cities.flatMap(\.memories),
-                                         starred: Set(highlights.filter { $0.tripID == trip.id && $0.kind == .memory }.map(\.key)),
-                                         captioned: ScrapbookMemories.captioned(store), into: context)
+            book = ScrapbookMaker.create(trip: trip, title: typed, highlights: highlights, store: store, into: context)
         case .dates:
             book = ScrapbookMaker.create(title: typed, period: TripSpan(start: start, end: max(start, end)),
                                          memories: store.cities.flatMap(\.memories),
@@ -233,10 +230,7 @@ struct TripScrapbookView: View {
     }
 
     private func draft() {
-        ScrapbookMaker.create(title: trip.name, period: trip.span, tripID: trip.id,
-                              memories: store.cities.flatMap(\.memories),
-                              starred: Set(highlights.filter { $0.tripID == trip.id && $0.kind == .memory }.map(\.key)),
-                              captioned: ScrapbookMemories.captioned(store), into: context)
+        ScrapbookMaker.create(trip: trip, highlights: highlights, store: store, into: context)
     }
 }
 
