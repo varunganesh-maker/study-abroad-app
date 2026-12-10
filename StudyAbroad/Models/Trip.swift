@@ -150,3 +150,18 @@ final class TripHighlight {
 
     var kind: Kind { Kind(rawValue: kindRaw) ?? .memory }
 }
+
+/// The one handwritten line on a logged day of the itinerary, e.g. "The city woke up slowly today."
+@Model
+final class TripDayNote {
+    var tripID: UUID = UUID()
+    /// The day as "yyyy-MM-dd".
+    var dayKey: String = ""
+    var text: String = ""
+
+    init(tripID: UUID, dayKey: String, text: String) {
+        self.tripID = tripID
+        self.dayKey = dayKey
+        self.text = text
+    }
+}

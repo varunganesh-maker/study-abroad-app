@@ -103,6 +103,8 @@ struct BackupFile: Codable, Equatable {
         var legs: [Leg]
         var events: [Event]
         var highlights: [Star]
+        /// Day notes by day ("yyyy-MM-dd"); added Dec 10, older backups don't have them.
+        var dayNotes: [String: String]?
     }
 
     var version: Int = currentVersion
@@ -286,6 +288,7 @@ enum Backup {
         let legs = (try? context.fetch(FetchDescriptor<TripLeg>())) ?? []
         let events = (try? context.fetch(FetchDescriptor<ItineraryItem>())) ?? []
         let stars = (try? context.fetch(FetchDescriptor<TripHighlight>())) ?? []
+        let notes = (try? context.fetch(FetchDescriptor<TripDayNote>())) ?? []
         return trips.sorted { $0.startDate < $1.startDate }.map { trip in
             BackupFile.TripRecord(
                 id: trip.id, name: trip.name, startDate: trip.startDate, endDate: trip.endDate,
@@ -303,9 +306,16 @@ enum Backup {
                 },
                 highlights: stars.filter { $0.tripID == trip.id }.map {
                     .init(kind: $0.kindRaw, key: $0.key, addedAt: $0.addedAt)
-                }
+                },
+                dayNotes: dayNotes(notes.filter { $0.tripID == trip.id })
             )
         }
+    }
+
+    private static func dayNotes(_ notes: [TripDayNote]) -> [String: String]? {
+        let filled = notes.filter { !$0.text.isEmpty }
+        guard !filled.isEmpty else { return nil }
+        return Dictionary(filled.map { ($0.dayKey, $0.text) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// Adds trips that aren't on the phone yet (matched by id); trips already here are left alone.
@@ -351,6 +361,9 @@ enum Backup {
                 let item = TripHighlight(tripID: trip.id, kind: kind, key: star.key)
                 item.addedAt = star.addedAt
                 context.insert(item)
+            }
+            for (day, text) in record.dayNotes ?? [:] where !text.isEmpty {
+                context.insert(TripDayNote(tripID: trip.id, dayKey: day, text: text))
             }
         }
     }

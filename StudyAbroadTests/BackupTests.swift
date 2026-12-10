@@ -19,7 +19,7 @@ struct BackupTests {
 
     private func freshContext() throws -> ModelContext {
         let container = try ModelContainer(
-            for: MemoryEntry.self, Visit.self, WantToGoPlace.self, Trip.self, TripLeg.self, ItineraryItem.self, TripHighlight.self,
+            for: MemoryEntry.self, Visit.self, WantToGoPlace.self, Trip.self, TripLeg.self, ItineraryItem.self, TripHighlight.self, TripDayNote.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         containers.all.append(container)
@@ -203,6 +203,7 @@ struct BackupTests {
         plan.photoKeys = ["photo-1", "photo-2"]
         phone.insert(plan)
         phone.insert(TripHighlight(tripID: trip.id, kind: .event, key: plan.id.uuidString))
+        phone.insert(TripDayNote(tripID: trip.id, dayKey: "2027-02-15", text: "The city woke up slowly today."))
         try phone.save()
 
         let file = try BackupFile.decode(try Backup.make(context: phone).encoded())
@@ -217,5 +218,6 @@ struct BackupTests {
         #expect(try fresh.fetch(FetchDescriptor<TripLeg>()).map(\.name) == ["Melbourne"])
         #expect(try fresh.fetch(FetchDescriptor<ItineraryItem>()).first?.photoKeys == ["photo-1", "photo-2"])
         #expect(try fresh.fetch(FetchDescriptor<TripHighlight>()).first?.key == plan.id.uuidString)
+        #expect(try fresh.fetch(FetchDescriptor<TripDayNote>()).map(\.text) == ["The city woke up slowly today."])
     }
 }

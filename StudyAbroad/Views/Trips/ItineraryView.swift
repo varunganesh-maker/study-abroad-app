@@ -10,7 +10,10 @@ struct ItineraryView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \ItineraryItem.start) private var allItems: [ItineraryItem]
     @Query private var allHighlights: [TripHighlight]
+    @Query private var allNotes: [TripDayNote]
     @State private var day: Date
+    @State private var editingNote = false
+    @State private var noteDraft = ""
     @State private var adding = false
     @State private var draftTime = ""
     @State private var draftPlan = ""
@@ -31,6 +34,10 @@ struct ItineraryView: View {
 
     private var dayKey: String { ItineraryView.dayKey(day) }
 
+    private var dayNote: TripDayNote? {
+        allNotes.first { $0.tripID == trip.id && $0.dayKey == dayKey }
+    }
+
     private var isDayStarred: Bool {
         allHighlights.contains { $0.tripID == trip.id && $0.kind == .day && $0.key == dayKey }
     }
@@ -42,7 +49,13 @@ struct ItineraryView: View {
                 draftTime: $draftTime, draftPlan: $draftPlan, isDayStarred: isDayStarred,
                 add: { startAdding(at: nil) }, done: placeDraft, cancelAdd: { adding = false },
                 tapTime: { startAdding(at: $0) }, open: { editing = $0 },
+                note: dayNote?.text ?? "", editNote: { noteDraft = dayNote?.text ?? ""; editingNote = true },
                 starDay: toggleDayStar, wantToGo: { pickingWantToGo = true })
+        }
+        .alert("A line about today", isPresented: $editingNote) {
+            TextField("The city woke up slowly today.", text: $noteDraft)
+            Button("Save", action: saveNote)
+            Button("Cancel", role: .cancel) {}
         }
         .sheet(item: $editing) { item in
             ItineraryItemEditor(item: item, trip: trip)
@@ -88,6 +101,16 @@ struct ItineraryView: View {
         return mine[index].name
     }
 
+    private func saveNote() {
+        let text = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let existing = dayNote {
+            if text.isEmpty { context.delete(existing) } else { existing.text = text }
+        } else if !text.isEmpty {
+            context.insert(TripDayNote(tripID: trip.id, dayKey: dayKey, text: text))
+        }
+        try? context.save()
+    }
+
     private func toggleDayStar() {
         if let existing = allHighlights.first(where: { $0.tripID == trip.id && $0.kind == .day && $0.key == dayKey }) {
             context.delete(existing)
@@ -113,6 +136,8 @@ private struct ItineraryContent: View {
     let cancelAdd: () -> Void
     let tapTime: (Date) -> Void
     let open: (ItineraryItem) -> Void
+    let note: String
+    let editNote: () -> Void
     let starDay: () -> Void
     let wantToGo: () -> Void
     @Environment(\.journal) private var palette
@@ -156,6 +181,11 @@ private struct ItineraryContent: View {
                     }
                 }
                 Notebook(day: day, items: items, mode: mode, height: adding ? 270 : 520, tapTime: tapTime, open: open)
+                    .overlay(alignment: .bottomTrailing) {
+                        if mode == .log && !adding {
+                            DayNoteLine(text: note, edit: editNote)
+                        }
+                    }
                 if adding {
                     AddPlanCard(time: $draftTime, plan: $draftPlan, cancel: cancelAdd)
                 }
@@ -449,6 +479,30 @@ private struct EventBlock: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// The handwritten line at the bottom of a logged day ("The city woke up slowly today."). Tap to write it.
+private struct DayNoteLine: View {
+    let text: String
+    let edit: () -> Void
+
+    var body: some View {
+        Button(action: edit) {
+            Text(text.isEmpty ? "+ a line about today" : text)
+                .font(.system(size: 20, weight: .regular, design: .serif).italic())
+                .foregroundStyle(text.isEmpty ? NotebookPaper.faintInk : NotebookPaper.ink)
+                .multilineTextAlignment(.trailing)
+                .lineLimit(2)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(NotebookPaper.paper.opacity(0.92), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, 14)
+        .padding(.bottom, 14)
+        .padding(.leading, 70)
+        .accessibilityLabel(text.isEmpty ? "Write a line about today" : "Day note: \(text)")
     }
 }
 
