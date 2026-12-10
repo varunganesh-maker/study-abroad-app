@@ -121,14 +121,20 @@ struct TripPlannerTests {
 
     // MARK: "Start a trip?" card
 
-    @Test func suggestsATripOnlyAwayFromHomeWithNoTripToday() {
+    @Test func suggestsATripOnlyInANewCityWithNoTripToday() {
         let now = date(15)
         let trips = [TripSpan(start: date(1, month: 3), end: date(5, month: 3))]
-        #expect(TripSuggestion.shouldSuggest(city: "Melbourne", homeCity: "Sydney", trips: trips, dismissedCities: [], now: now, calendar: calendar))
-        #expect(!TripSuggestion.shouldSuggest(city: "Sydney", homeCity: "sydney", trips: trips, dismissedCities: [], now: now, calendar: calendar))
-        #expect(!TripSuggestion.shouldSuggest(city: "Melbourne", homeCity: "Sydney", trips: trips, dismissedCities: ["melbourne"], now: now, calendar: calendar))
-        #expect(!TripSuggestion.shouldSuggest(city: "Melbourne", homeCity: "Sydney", trips: [TripSpan(start: date(14), end: date(18))], dismissedCities: [], now: now, calendar: calendar))
-        #expect(!TripSuggestion.shouldSuggest(city: nil, homeCity: "Sydney", trips: [], dismissedCities: [], now: now, calendar: calendar))
+        // Arrived yesterday: suggest.
+        #expect(TripSuggestion.shouldSuggest(city: "Melbourne", firstMemoryInCity: date(14), trips: trips, dismissedCities: [], now: now, calendar: calendar))
+        // No memories there yet: suggest.
+        #expect(TripSuggestion.shouldSuggest(city: "Melbourne", firstMemoryInCity: nil, trips: trips, dismissedCities: [], now: now, calendar: calendar))
+        // Been here for weeks (home): don't.
+        #expect(!TripSuggestion.shouldSuggest(city: "Sydney", firstMemoryInCity: date(10, month: 1), trips: trips, dismissedCities: [], now: now, calendar: calendar))
+        // Said "Not now": don't.
+        #expect(!TripSuggestion.shouldSuggest(city: "Melbourne", firstMemoryInCity: date(14), trips: trips, dismissedCities: ["melbourne"], now: now, calendar: calendar))
+        // A trip already covers today: don't.
+        #expect(!TripSuggestion.shouldSuggest(city: "Melbourne", firstMemoryInCity: date(14), trips: [TripSpan(start: date(14), end: date(18))], dismissedCities: [], now: now, calendar: calendar))
+        #expect(!TripSuggestion.shouldSuggest(city: nil, firstMemoryInCity: nil, trips: [], dismissedCities: [], now: now, calendar: calendar))
     }
 }
 

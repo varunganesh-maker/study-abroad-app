@@ -1,4 +1,5 @@
 import MapKit
+import SwiftData
 import SwiftUI
 
 /// Home screen ("Memories" in the Figma file): a night-style map with a glowing dot per city,
@@ -22,8 +23,15 @@ struct MemoriesMapView: View {
     @State private var showingSettings = false
     @State private var searching = false
     @State private var playing: ViewerRequest?
-    /// Trip names arrive with the "Start a new trip" feature; for now this is a fixed default.
-    @AppStorage("tripName") private var tripName = "Study Abroad Spring 2027"
+    @Query(sort: \Trip.startDate) private var trips: [Trip]
+    /// Cities you said "Not now" to on the "Start a trip?" card, lowercased, one per line.
+    @AppStorage("tripSuggestionDismissed") private var dismissedCitiesText = ""
+    @State private var startingTrip: CityCluster?
+
+    /// The trip you're on today, shown above "Memories" (nothing when you're not on one).
+    private var liveTripName: String? {
+        trips.first { TripStatus.of($0.span) == .current }.map { $0.name.isEmpty ? "Untitled trip" : $0.name }
+    }
 
     var body: some View {
         let focus = MapScope.focusCity(location: location.location, cities: store.cities)
@@ -61,7 +69,28 @@ struct MemoriesMapView: View {
                     MemoryViewer(title: request.title, memories: request.memories, start: request.start)
                 }
                 .overlay(alignment: .bottom) { banner }
+                .fullScreenCover(item: $startingTrip) { city in
+                    NewTripView(prefillName: city.name, prefillLeg: LegDraft(
+                        name: city.name, region: "", country: city.country ?? "", countryCode: "",
+                        coordinate: city.center, start: .now,
+                        end: Calendar.current.date(byAdding: .day, value: 2, to: .now) ?? .now, isStop: false))
+                }
         }
+    }
+
+    // MARK: "Start a trip?"
+
+    private var dismissedCities: Set<String> {
+        Set(dismissedCitiesText.split(separator: "\n").map(String.init))
+    }
+
+    private func suggestsTrip(in city: CityCluster) -> Bool {
+        TripSuggestion.shouldSuggest(city: city.name, firstMemoryInCity: city.memories.compactMap(\.takenAt).min(),
+                                     trips: trips.map(\.span), dismissedCities: dismissedCities)
+    }
+
+    private func dismissSuggestion(for city: CityCluster) {
+        withAnimation { dismissedCitiesText = (dismissedCities.union([city.name.lowercased()])).sorted().joined(separator: "\n") }
     }
 
     // MARK: Banners
@@ -235,9 +264,11 @@ struct MemoriesMapView: View {
     private func header(focus: (city: CityCluster, isHere: Bool)?) -> some View {
         let country = countryName(focus: focus)
         return VStack(alignment: .leading, spacing: 6) {
-            Text(tripName)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            if let liveTripName {
+                Text(liveTripName)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             HStack(alignment: .center, spacing: 10) {
                 Text("Memories")
                     .font(.largeTitle.bold())
@@ -296,6 +327,11 @@ struct MemoriesMapView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
+            }
+            if let focus, focus.isHere, suggestsTrip(in: focus.city) {
+                StartTripCard(city: focus.city.name,
+                              start: { startingTrip = focus.city },
+                              notNow: { dismissSuggestion(for: focus.city) })
             }
             if let focus {
                 Button { path.append(focus.city) } label: {

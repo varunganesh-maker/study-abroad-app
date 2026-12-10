@@ -197,14 +197,18 @@ enum PlanTimeParser {
     }
 }
 
-/// When to show the "Start a trip?" card on Memories: you're in a city that isn't home and no
-/// trip covers today, and you haven't already said no to this city.
+/// When to show the "Start a trip?" card on Memories: you're in a city you've only just arrived in
+/// (its first memory is from the last 3 days, or it has none yet), no trip covers today, and you
+/// haven't already said "Not now" to this city.
 enum TripSuggestion {
-    static func shouldSuggest(city: String?, homeCity: String?, trips: [TripSpan], dismissedCities: Set<String>,
+    static let newCityDays = 3
+
+    static func shouldSuggest(city: String?, firstMemoryInCity: Date?, trips: [TripSpan], dismissedCities: Set<String>,
                               now: Date = .now, calendar: Calendar = .current) -> Bool {
         guard let city, !city.isEmpty else { return false }
-        if let homeCity, city.caseInsensitiveCompare(homeCity) == .orderedSame { return false }
         if dismissedCities.contains(city.lowercased()) { return false }
+        if let first = firstMemoryInCity,
+           let cutoff = calendar.date(byAdding: .day, value: -newCityDays, to: now), first < cutoff { return false }
         return !trips.contains { $0.contains(now, calendar: calendar) }
     }
 }

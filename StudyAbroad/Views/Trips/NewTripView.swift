@@ -7,6 +7,9 @@ import SwiftUI
 struct NewTripView: View {
     /// Called with the new trip after it's saved, so the list can open it.
     var onCreate: (Trip) -> Void = { _ in }
+    /// Filled in when you come from the "Start a trip?" card: the city's name and a first leg.
+    var prefillName = ""
+    var prefillLeg: LegDraft?
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -21,12 +24,24 @@ struct NewTripView: View {
     @State private var coverItem: PhotosPickerItem?
     @State private var legs: [LegDraft] = []
     @State private var addingLeg = false
+    @State private var didPrefill = false
 
     var body: some View {
         JournalPage {
             NewTripForm(name: $name, places: $places, start: $start, end: $end, companions: $companions,
                  coverID: coverID, coverItem: $coverItem, legs: $legs, addLeg: { addingLeg = true },
                  cancel: { dismiss() }, create: create)
+        }
+        .onAppear {
+            guard !didPrefill else { return }
+            didPrefill = true
+            if name.isEmpty { name = prefillName }
+            if let leg = prefillLeg, legs.isEmpty {
+                legs = [leg]
+                places = leg.name
+                start = Calendar.current.startOfDay(for: leg.start)
+                end = max(start, leg.end)
+            }
         }
         .onChange(of: coverItem) { _, item in
             if let id = item?.itemIdentifier { coverID = id }
