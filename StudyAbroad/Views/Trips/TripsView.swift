@@ -70,6 +70,13 @@ private struct ListContent: View {
                 HStack {
                     JournalLabel("The Field Journal")
                     Spacer()
+                    NavigationLink {
+                        ScrapbooksView()
+                    } label: {
+                        Label("Scrapbooks", systemImage: "book.closed.fill")
+                    }
+                    .buttonStyle(JournalSecondaryButtonStyle())
+                    .accessibilityIdentifier("scrapbooks")
                     JournalGearButton(action: settings)
                 }
                 HStack(alignment: .center) {

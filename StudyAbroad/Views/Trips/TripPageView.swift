@@ -75,6 +75,9 @@ private struct TripPageContent: View {
                 section("Recap", icon: "arrow.up.right", detail: "Preview your scrapbook article") {
                     RecapView(trip: trip)
                 }
+                section("Scrapbook", icon: "book.closed.fill", detail: "A notebook of this trip, page by page") {
+                    TripScrapbookView(trip: trip)
+                }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 24)

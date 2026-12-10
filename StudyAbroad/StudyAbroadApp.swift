@@ -15,7 +15,7 @@ struct StudyAbroadApp: App {
         do {
             container = try ModelContainer(for: Visit.self, MemoryEntry.self, WantToGoPlace.self,
                                            Trip.self, TripLeg.self, ItineraryItem.self, TripHighlight.self,
-                                           TripDayNote.self)
+                                           TripDayNote.self, Scrapbook.self, ScrapbookPage.self)
         } catch {
             fatalError("Could not open the app database: \(error)")
         }
