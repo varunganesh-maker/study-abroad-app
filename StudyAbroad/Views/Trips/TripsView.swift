@@ -90,7 +90,7 @@ private struct ListContent: View {
                 HStack {
                     JournalLabel(tab.sectionLabel)
                     Spacer()
-                    JournalLabel(String(format: "%02d trip%@", shown.count, shown.count == 1 ? "" : "s"),
+                    JournalLabel(shown.isEmpty ? "No trips yet" : String(format: "%02d trip%@", shown.count, shown.count == 1 ? "" : "s"),
                                  color: palette.secondary)
                 }
                 if shown.isEmpty {
@@ -152,7 +152,7 @@ struct TripCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             TripCoverView(style: trip.coverStyle == .map ? .map : .photo, coverAssetID: trip.coverAssetID,
-                          legs: legs, height: 230)
+                          legs: legs, height: 230, span: trip.span)
                 .overlay(alignment: .top) { WashiTape().offset(x: -30, y: 8) }
                 .overlay(alignment: .bottomLeading) {
                     if let tag { CoverTag(text: tag.text, dot: tag.dot).padding(16) }

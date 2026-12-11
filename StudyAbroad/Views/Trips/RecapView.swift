@@ -6,6 +6,9 @@ import SwiftUI
 /// The words are built by the app from your trip (no AI, $0). The video recap comes later.
 struct RecapView: View {
     let trip: Trip
+    /// Opened from Highlights: "Highlights" and back both go back to it, so the two never stack up.
+    var fromHighlights = false
+    @Environment(\.dismiss) private var dismiss
     @Environment(MemoryStore.self) private var store
     @Query(sort: \TripLeg.order) private var allLegs: [TripLeg]
     @Query(sort: \TripHighlight.addedAt) private var allHighlights: [TripHighlight]
@@ -22,10 +25,11 @@ struct RecapView: View {
             RecapContent(trip: trip, legs: legs, starredCount: stars.count,
                          memoryCount: memories.count,
                          featured: featured(memories: memories),
-                         highlights: { openingHighlights = true },
+                         back: fromHighlights ? "Highlights" : "Trip",
+                         highlights: { if fromHighlights { dismiss() } else { openingHighlights = true } },
                          makeVideo: { showingVideoNote = true })
         }
-        .navigationDestination(isPresented: $openingHighlights) { HighlightsView(trip: trip) }
+        .navigationDestination(isPresented: $openingHighlights) { HighlightsView(trip: trip, fromRecap: true) }
         .alert("Video recaps are coming later", isPresented: $showingVideoNote) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -80,6 +84,7 @@ private struct RecapContent: View {
     let starredCount: Int
     let memoryCount: Int
     let featured: String?
+    let back: String
     let highlights: () -> Void
     let makeVideo: () -> Void
     @Environment(\.journal) private var palette
@@ -87,16 +92,17 @@ private struct RecapContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                JournalTopBar(back: "Trip", label: "Scrapbook article") {
+                JournalTopBar(back: back, label: "Scrapbook article") {
                     Button("Highlights", action: highlights).buttonStyle(JournalSecondaryButtonStyle())
                 }
                 Text("Trip recap").font(JournalFont.pageTitle).foregroundStyle(palette.title)
                 Text("Preview · updates as you add to the journal.").foregroundStyle(palette.secondary)
-                CoverPhoto(assetID: trip.coverAssetID, height: 200)
+                CoverPhoto(assetID: trip.coverAssetID, height: 200, span: trip.span)
                     .overlay(alignment: .top) { WashiTape().offset(x: 20, y: 10) }
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                JournalLabel(trip.name).padding(.top, 6)
-                Text(RecapText.headline(tripName: trip.name, legNames: legs.map(\.name)))
+                let headline = RecapText.headline(tripName: trip.name, legNames: legs.map(\.name))
+                if headline != trip.name { JournalLabel(trip.name).padding(.top, 6) }
+                Text(headline)
                     .font(.system(size: 30, weight: .semibold, design: .serif))
                     .foregroundStyle(palette.title)
                 Text(RecapText.intro(days: trip.span.days().count, legs: legs.count, memories: memoryCount,

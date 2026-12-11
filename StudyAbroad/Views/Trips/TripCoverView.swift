@@ -10,16 +10,18 @@ struct TripCoverView: View {
     var height: CGFloat = 260
     /// The small caps line on the mini map, e.g. "VICTORIA, AU".
     var mapCaption: String = ""
+    /// The trip's days: with no cover picked, the first photo from them is used.
+    var span: TripSpan? = nil
 
     var body: some View {
         Group {
             switch style {
             case .photo:
-                CoverPhoto(assetID: coverAssetID, height: height)
+                CoverPhoto(assetID: coverAssetID, height: height, span: span)
             case .map:
                 RouteMap(legs: legs)
             case .photoAndMap:
-                CoverPhoto(assetID: coverAssetID, height: height)
+                CoverPhoto(assetID: coverAssetID, height: height, span: span)
                     .overlay(alignment: .bottomTrailing) {
                         if !legs.isEmpty {
                             RouteMap(legs: legs, caption: mapCaption)
@@ -38,27 +40,36 @@ struct TripCoverView: View {
     }
 }
 
-/// The cover photo from the camera roll (a pointer, never a copy). Shows a quiet placeholder until
-/// one is picked.
+/// The cover photo from the camera roll (a pointer, never a copy). With none picked, uses the first
+/// photo from the trip's days (when `span` is given), else shows a quiet placeholder.
 struct CoverPhoto: View {
     let assetID: String
     var height: CGFloat
+    var span: TripSpan? = nil
     @State private var image: UIImage?
     @Environment(\.displayScale) private var displayScale
+    @Environment(MemoryStore.self) private var store
+
+    private var shownID: String {
+        guard assetID.isEmpty, let span else { return assetID }
+        let photos = store.cities.flatMap(\.memories).filter(\.isPhoto)
+        return TripMemories.memories(in: span, from: photos).first?.id ?? ""
+    }
 
     var body: some View {
         ZStack {
             Color(hex: 0x2A3D49)
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
-            } else if assetID.isEmpty {
+            } else if shownID.isEmpty {
                 Image(systemName: "photo").font(.largeTitle).foregroundStyle(Color(hex: 0xB4BEC6))
             }
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
         .clipped()
-        .task(id: assetID) {
+        .task(id: shownID) {
+            let assetID = shownID
             guard !assetID.isEmpty else { image = nil; return }
             image = await PhotoLoader.shared.image(
                 for: assetID, targetSize: CGSize(width: 400 * displayScale, height: height * displayScale))
@@ -148,7 +159,7 @@ struct TripCoverOptionsView: View {
             trip.coverStyle = style
         } label: {
             HStack(spacing: 14) {
-                TripCoverView(style: style, coverAssetID: trip.coverAssetID, legs: legs, height: 110)
+                TripCoverView(style: style, coverAssetID: trip.coverAssetID, legs: legs, height: 110, span: trip.span)
                     .frame(width: 150)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {

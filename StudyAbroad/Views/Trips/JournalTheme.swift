@@ -116,10 +116,26 @@ struct JournalPage<Content: View>: View {
             .background(palette.page.ignoresSafeArea())
             .environment(\.journal, palette)
             .environment(\.colorScheme, palette.colorScheme)
-            .toolbarBackground(palette.page, for: .tabBar)
-            .toolbarBackground(.visible, for: .tabBar)
-            .toolbarColorScheme(palette.colorScheme, for: .tabBar)
+            .modifier(JournalTabBar(palette: palette))
             .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+/// Before iOS 26 the tab bar is a solid strip in the page colour. From iOS 26 it's a floating glass
+/// bar that picks dark or light text from whatever scrolls behind it; forcing a colour scheme there
+/// gave white tab labels over the beige itinerary paper (contrast rule), so leave it to the system.
+private struct JournalTabBar: ViewModifier {
+    let palette: JournalPalette
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content
+        } else {
+            content
+                .toolbarBackground(palette.page, for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
+                .toolbarColorScheme(palette.colorScheme, for: .tabBar)
+        }
     }
 }
 
@@ -185,19 +201,21 @@ struct JournalTopBar<Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        ZStack {
-            JournalLabel(label)
-            HStack {
-                if let back {
-                    Button { dismiss() } label: {
-                        Label(back, systemImage: "chevron.left").labelStyle(BackLabelStyle())
-                    }
-                    .buttonStyle(JournalSecondaryButtonStyle())
-                    .accessibilityLabel("Back to \(back)")
+        // The label sits between the buttons (not under them), shrinking or cutting off if tight.
+        HStack(spacing: 8) {
+            if let back {
+                Button { dismiss() } label: {
+                    Label(back, systemImage: "chevron.left").labelStyle(BackLabelStyle())
                 }
-                Spacer()
-                trailing()
+                .buttonStyle(JournalSecondaryButtonStyle())
+                .accessibilityLabel("Back to \(back)")
+                .fixedSize()
             }
+            JournalLabel(label)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity)
+            trailing().fixedSize()
         }
     }
 

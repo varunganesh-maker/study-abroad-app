@@ -65,7 +65,8 @@ private struct TripPageContent: View {
                     ItineraryView(trip: trip)
                 }
                 section("Moments", icon: "book.pages",
-                        detail: "\(legs.count) leg\(legs.count == 1 ? "" : "s") · photos, video & notes") {
+                        detail: legs.isEmpty ? "Photos, video & notes"
+                            : "\(legs.count) leg\(legs.count == 1 ? "" : "s") · photos, video & notes") {
                     MomentsView(trip: trip)
                 }
                 section("Highlights", icon: "star.fill",
@@ -87,7 +88,7 @@ private struct TripPageContent: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
             TripCoverView(style: trip.coverStyle, coverAssetID: trip.coverAssetID, legs: legs,
-                          height: 260, mapCaption: mapCaption)
+                          height: 260, mapCaption: mapCaption, span: trip.span)
                 .overlay(alignment: .topLeading) { WashiTape().padding(.leading, 40).padding(.top, 20) }
                 .overlay(alignment: .bottomLeading) {
                     NavigationLink {
