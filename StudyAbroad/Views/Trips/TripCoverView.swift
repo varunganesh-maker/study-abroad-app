@@ -60,7 +60,9 @@ struct CoverPhoto: View {
         ZStack {
             Color(hex: 0x2A3D49)
             if let image {
-                Image(uiImage: image).resizable().scaledToFill()
+                // Filled photos spill past the frame; clipping hides the spill but it would still
+                // catch taps meant for the buttons above it.
+                Image(uiImage: image).resizable().scaledToFill().allowsHitTesting(false)
             } else if shownID.isEmpty {
                 Image(systemName: "photo").font(.largeTitle).foregroundStyle(Color(hex: 0xB4BEC6))
             }
@@ -68,6 +70,7 @@ struct CoverPhoto: View {
         .frame(maxWidth: .infinity)
         .frame(height: height)
         .clipped()
+        .contentShape(Rectangle())
         .task(id: shownID) {
             let assetID = shownID
             guard !assetID.isEmpty else { image = nil; return }

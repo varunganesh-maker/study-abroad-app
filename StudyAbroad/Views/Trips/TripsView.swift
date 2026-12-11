@@ -34,12 +34,7 @@ struct TripsView: View {
         .sheet(isPresented: $showingSettings) {
             JournalSettingsView()
         }
-        // Push the live trip a moment after the tab appears: pushing during the first appearance left
-        // the trip page's back and gear buttons dead.
-        .task {
-            try? await Task.sleep(for: .milliseconds(150))
-            openLiveTripOnce()
-        }
+        .onAppear(perform: openLiveTripOnce)
     }
 
     /// The tab opens on the live trip the first time it's shown.
