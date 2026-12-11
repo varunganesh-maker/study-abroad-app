@@ -53,10 +53,12 @@ struct PageCanvas: View {
 
     private var canvas: some View {
         ZStack(alignment: .topLeading) {
-            KraftPaper()
-            header
+            KraftPaper().zIndex(-2)
+            header.zIndex(-2)
             ForEach(Array(frames.enumerated()), id: \.offset) { index, frame in
+                // Empty spots sit under photos where custom/collage spots overlap.
                 slotView(index: index, frame: frame)
+                    .zIndex(page.slots.indices.contains(index) && memories[page.slots[index].key] != nil ? 0 : -1)
             }
             if page.layout == .photoNote { stickyNote }
             footer

@@ -102,7 +102,8 @@ struct AddNoteView: View {
             guard !started else { return }
             started = true
             let hasPhotos = page.slots.contains { byKey[$0.key] != nil }
-            attach = slot != nil || hasPhotos
+            // Opened on a page that already has a page note (and no photo picked): edit that note.
+            attach = slot != nil || (hasPhotos && page.note.isEmpty)
             chosenSlot = slot
         }
     }
