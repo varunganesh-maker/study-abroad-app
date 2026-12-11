@@ -92,7 +92,7 @@ struct EditPageView: View {
             }
         }
         .sheet(item: $adding) { request in
-            AddMediaSheet(book: book, exclude: Set(page.keys), startExtended: request.extended) { keys in
+            AddMediaSheet(book: book, exclude: Set(pages.flatMap(\.keys)), startExtended: request.extended) { keys in
                 let added = ScrapbookMaker.add(keys, to: page, in: book, pages: pages, context: context)
                 if added > 0 { jump(number - 1) }
             }
@@ -107,9 +107,11 @@ struct EditPageView: View {
         }
         .confirmationDialog("Delete this page?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete page", role: .destructive) {
-                ScrapbookMaker.delete(page, from: pages, context: context)
+                // Leave the screen first, so nothing redraws a page that's gone.
+                let doomed = page
                 jump(max(0, number - 2))
                 dismiss()
+                DispatchQueue.main.async { ScrapbookMaker.delete(doomed, from: pages, context: context) }
             }
         } message: {
             Text("The photos on it stay in Photos and in this book's tray.")
@@ -381,7 +383,8 @@ struct ReplacePhotoView: View {
         let number = (pages.firstIndex { $0.id == page.id } ?? 0) + 1
         let shown = widened ?? book.period
         let current = page.slots.indices.contains(slot) ? page.slots[slot].key : ""
-        let all = ScrapbookMemories.media(store).filter { $0.id != current }
+        let used = Set(pages.flatMap(\.keys))
+        let all = ScrapbookMemories.media(store).filter { $0.id != current && !used.contains($0.id) }
         let items = shown.map { TripMemories.memories(in: $0, from: all) } ?? Array(all.reversed())
         ScrapScreen {
             VStack(spacing: 0) {
@@ -451,7 +454,7 @@ struct MovePickPageView: View {
                         SelectedPhotoCard(memory: current, title: "Moving from page \(from + 1)", detail: pageName(page, number: from + 1))
                         ForEach(Array(pages.enumerated()), id: \.element.id) { index, item in
                             if index != from {
-                                let open = ScrapbookEditor.openSpots(item.slots)
+                                let open = item.slots.filter { byKey[$0.key] == nil }.count
                                 ScrapOptionRow(title: pageName(item, number: index + 1),
                                                detail: open == 0 ? "Full" : "\(open) open spot\(open == 1 ? "" : "s")",
                                                accessory: open == 0 ? .none : .check(target == index),
@@ -530,7 +533,7 @@ struct MovePickSpotView: View {
                                           detail: pageName(target, number: targetIndex + 1))
                         PageCanvas(page: target, number: targetIndex + 1, total: pages.count, memories: byKey,
                                    caption: { store.caption(for: $0) }, mode: .pickSpot(chosen: chosen),
-                                   onTapSlot: { slot in if target.slots[slot].isEmpty { chosen = slot } })
+                                   onTapSlot: { slot in if byKey[target.slots[slot].key] == nil { chosen = slot } })
                     }
                     .padding(.horizontal, 20)
                     .padding(.bottom, 24)
@@ -538,13 +541,19 @@ struct MovePickSpotView: View {
                 ScrapBottomButton(title: "Move photo here", arrow: false, enabled: chosen != nil) {
                     guard let chosen else { return }
                     ScrapbookMaker.edit(pages, context: context) {
-                        ScrapbookEditor.move(from: from, to: .init(page: targetIndex, slot: chosen), in: &$0)
+                        let to = ScrapbookEditor.Spot(page: targetIndex, slot: chosen)
+                        // A spot whose photo is gone from the app counts as empty.
+                        if ScrapbookEditor.isValid(to, in: $0) { $0[to.page][to.slot] = PageSlot() }
+                        ScrapbookEditor.move(from: from, to: to, in: &$0)
                     }
                     close()
                 }
             }
         }
-        .onAppear { chosen = target.slots.firstIndex(where: \.isEmpty) }
+        .onAppear {
+            let byKey = ScrapbookMemories.byKey(store)
+            chosen = target.slots.firstIndex { byKey[$0.key] == nil }
+        }
     }
 }
 

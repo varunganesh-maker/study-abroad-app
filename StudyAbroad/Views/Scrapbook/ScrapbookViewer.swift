@@ -155,7 +155,7 @@ private struct ViewerContent: View {
                 AnyView(leafView(leaf).environment(store).environment(\.journal, palette))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .id(spread)
+            .id(PageCurlKey(spread: spread, pages: pages.map(\.id)))
             HStack {
                 arrow("chevron.left", enabled: leaf > 0) { index = max(0, spread ? index - 2 : index - 1) }
                 Spacer()
@@ -245,6 +245,12 @@ private struct ViewerContent: View {
     }
 }
 
+/// Rebuilds the page-curl view when the mode or the set/order of pages changes.
+private struct PageCurlKey: Hashable {
+    var spread: Bool
+    var pages: [UUID]
+}
+
 /// Pages that turn with Apple's page-curl animation (UIPageViewController). Swipe to turn; the
 /// ‹ › buttons turn with the same curl.
 struct PageCurlView: UIViewControllerRepresentable {
@@ -282,7 +288,12 @@ struct PageCurlView: UIViewControllerRepresentable {
             (controller.viewControllers?.first as? Page)?.rootView = content(target)
         } else if !context.coordinator.isTurning {
             let direction: UIPageViewController.NavigationDirection = (shown ?? 0) <= target ? .forward : .reverse
-            controller.setViewControllers([context.coordinator.page(target)], direction: direction, animated: shown != nil)
+            let coordinator = context.coordinator
+            let animated = shown != nil
+            coordinator.isTurning = animated
+            controller.setViewControllers([coordinator.page(target)], direction: direction, animated: animated) { _ in
+                coordinator.isTurning = false
+            }
         }
     }
 
@@ -325,9 +336,10 @@ struct PageCurlView: UIViewControllerRepresentable {
 
         func pageViewController(_ controller: UIPageViewController, didFinishAnimating finished: Bool,
                                 previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
+            if completed, let index = (controller.viewControllers?.first as? Page)?.index {
+                parent.index = index
+            }
             isTurning = false
-            guard completed, let index = (controller.viewControllers?.first as? Page)?.index else { return }
-            DispatchQueue.main.async { self.parent.index = index }
         }
     }
 }
@@ -364,7 +376,7 @@ struct FillPageView: View {
                             PageCanvas(page: page, number: index + 1, total: pages.count, memories: byKey,
                                        caption: { store.caption(for: $0) },
                                        mode: .fill(chosen: chosenSlot ?? firstEmpty(page)),
-                                       onTapSlot: { slot in if page.slots[slot].isEmpty { chosenSlot = slot } })
+                                       onTapSlot: { slot in if byKey[page.slots[slot].key] == nil { chosenSlot = slot } })
                             HStack {
                                 stepButton("chevron.left", enabled: index > 0) { pageIndex = index - 1; chosenSlot = nil }
                                 Spacer()
@@ -407,7 +419,7 @@ struct FillPageView: View {
             }
         }
         .sheet(isPresented: $addingMore) {
-            AddMediaSheet(book: book, exclude: Set(book.pickedKeys)) { keys in
+            AddMediaSheet(book: book, exclude: Set(book.pickedKeys + pages.flatMap(\.keys))) { keys in
                 book.pickedKeys = book.pickedKeys + keys
                 try? context.save()
             }
@@ -417,15 +429,20 @@ struct FillPageView: View {
 
     @AppStorage(JournalSettings.themeKey) private var themeRaw = "dark"
 
-    private func firstEmpty(_ page: ScrapbookPage) -> Int? { page.slots.firstIndex(where: \.isEmpty) }
+    /// A spot with nothing drawn in it (empty, or its photo is gone from the app).
+    private func firstEmpty(_ page: ScrapbookPage) -> Int? {
+        let byKey = ScrapbookMemories.byKey(store)
+        return page.slots.firstIndex { byKey[$0.key] == nil }
+    }
 
     private func place(_ memory: PhotoMemory, pages: [ScrapbookPage], index: Int) {
         guard pages.indices.contains(index) else { return }
         let page = pages[index]
-        guard let slot = chosenSlot.flatMap({ page.slots.indices.contains($0) && page.slots[$0].isEmpty ? $0 : nil })
+        let byKey = ScrapbookMemories.byKey(store)
+        guard let slot = chosenSlot.flatMap({ page.slots.indices.contains($0) && byKey[page.slots[$0].key] == nil ? $0 : nil })
                 ?? firstEmpty(page) else {
             // This page is full: go to the next page with room.
-            if let next = pages.indices.first(where: { $0 > index && firstEmpty(pages[$0]) != nil }) {
+            if let next = pages.indices.first(where: { $0 > index && self.firstEmpty(pages[$0]) != nil }) {
                 pageIndex = next
                 chosenSlot = nil
             }
@@ -449,8 +466,7 @@ struct FillPageView: View {
     }
 }
 
-/// Figma "20 · Page overview": tap a page to jump to it, drag the handle to reorder. Also add and
-/// delete pages (touch and hold a page to delete it).
+/// Figma "20 · Page overview": tap a page to jump to it, drag to reorder. Also add and delete pages.
 struct PageOverviewView: View {
     let book: Scrapbook
     let current: Int
@@ -486,16 +502,21 @@ struct PageOverviewView: View {
                                         move(id, to: number, pages: pages)
                                         return true
                                     }
-                                    .contextMenu {
-                                        Button("Delete page", systemImage: "trash", role: .destructive) { deleting = page }
+                                    .overlay(alignment: .topTrailing) {
+                                        Button { deleting = page } label: {
+                                            Image(systemName: "trash").font(.caption)
+                                                .foregroundStyle(ScrapColors.inkSoft) // sits on kraft paper
+                                                .frame(width: 36, height: 36)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel("Delete page \(number + 1)")
                                     }
-                                    .accessibilityAction(named: "Delete page") { deleting = page }
                             }
                             AddPageCard {
-                                ScrapbookMaker.addPage(to: book, after: pages, context: context)
+                                _ = ScrapbookMaker.addPage(to: book, after: pages, context: context)
                             }
                         }
-                        Text("Touch and hold a page to delete it. Its photos stay in the book's tray.")
+                        Text("Deleting a page keeps its photos in the book's tray.")
                             .font(.footnote)
                             .foregroundStyle(JournalSettings.palette(themeRaw).secondary)
                     }

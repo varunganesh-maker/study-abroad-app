@@ -88,14 +88,6 @@ enum ScrapbookEditor {
     }
 
     static func openSpots(_ slots: [PageSlot]) -> Int { slots.filter(\.isEmpty).count }
-
-    /// Where a photo is in the book.
-    static func spot(of key: String, in pages: [[PageSlot]]) -> Spot? {
-        for (page, slots) in pages.enumerated() {
-            if let slot = slots.firstIndex(where: { $0.key == key }) { return Spot(page: page, slot: slot) }
-        }
-        return nil
-    }
 }
 
 /// Notes you already wrote that fit a photo (Figma "Add note · Trip match"): its own caption, text

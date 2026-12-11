@@ -9,6 +9,7 @@ struct ScrapbooksView: View {
     @Environment(\.modelContext) private var context
     @State private var creating = false
     @State private var opened: Opened?
+    @State private var justCreated: Opened?
     @State private var deleting: Scrapbook?
 
     struct Opened: Hashable {
@@ -30,9 +31,13 @@ struct ScrapbooksView: View {
         .navigationDestination(item: $opened) { item in
             ScrapbookViewer(book: item.book, startFilling: item.startFilling)
         }
-        .fullScreenCover(isPresented: $creating) {
+        .fullScreenCover(isPresented: $creating, onDismiss: {
+            // Open the new book only once the cover has fully gone, so the push isn't lost.
+            if let justCreated { opened = justCreated }
+            justCreated = nil
+        }) {
             NewScrapbookFlow(trip: nil) { book, manual in
-                opened = Opened(book: book, startFilling: manual)
+                justCreated = Opened(book: book, startFilling: manual)
             }
         }
         .confirmationDialog("Delete this scrapbook?",
@@ -237,15 +242,18 @@ struct TripScrapbookView: View {
     @State private var fillAfterCreate = false
 
     var body: some View {
-        if let book = books.first(where: { $0.tripID == trip.id.uuidString }) {
-            ScrapbookViewer(book: book, back: "Trip", startFilling: fillAfterCreate)
-        } else {
-            ScrapScreen(hidesTabBar: false) {
-                EmptyTripScrapbook(trip: trip, start: { creating = true })
+        Group {
+            if let book = books.first(where: { $0.tripID == trip.id.uuidString }) {
+                ScrapbookViewer(book: book, back: "Trip", startFilling: fillAfterCreate)
+            } else {
+                ScrapScreen(hidesTabBar: false) {
+                    EmptyTripScrapbook(trip: trip, start: { creating = true })
+                }
             }
-            .fullScreenCover(isPresented: $creating) {
-                NewScrapbookFlow(trip: trip) { _, manual in fillAfterCreate = manual }
-            }
+        }
+        // Kept outside the if/else so the cover isn't torn down when the new book appears.
+        .fullScreenCover(isPresented: $creating) {
+            NewScrapbookFlow(trip: trip) { _, manual in fillAfterCreate = manual }
         }
     }
 }

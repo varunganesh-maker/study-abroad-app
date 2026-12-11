@@ -442,12 +442,12 @@ enum Backup {
             for (index, page) in record.pages.sorted(by: { $0.order < $1.order }).enumerated() {
                 let layout = PageLayout(rawValue: page.layout) ?? .oneBig
                 let frames = Array(page.customFrames.prefix(PageLayout.maxCustomSlots)).map(\.clamped)
-                let slots = page.slots.map { PageSlot(key: key($0.key), note: $0.note) }
+                let slots = page.slots.map { PageSlot(key: key($0.key), note: String($0.note.prefix(10_000))) }
                 let item = ScrapbookPage(scrapbookID: book.id, order: index, layout: layout,
                                          customFrames: layout == .custom ? frames : [], slots: slots)
                 item.id = page.id
-                item.title = page.title
-                item.note = page.note
+                item.title = String(page.title.prefix(500))
+                item.note = String(page.note.prefix(10_000))
                 item.isStarred = page.isStarred
                 context.insert(item)
             }
