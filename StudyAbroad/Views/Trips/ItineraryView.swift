@@ -52,6 +52,9 @@ struct ItineraryView: View {
                 note: dayNote?.text ?? "", editNote: { noteDraft = dayNote?.text ?? ""; editingNote = true },
                 starDay: toggleDayStar, wantToGo: { pickingWantToGo = true })
         }
+        // The tab bar's glass showed the beige paper through it (white labels on tan, ~2:1 in the
+        // dark theme). The notebook is a detail screen, so it goes full height instead.
+        .toolbar(.hidden, for: .tabBar)
         .alert("A line about today", isPresented: $editingNote) {
             TextField("The city woke up slowly today.", text: $noteDraft)
             Button("Save", action: saveNote)

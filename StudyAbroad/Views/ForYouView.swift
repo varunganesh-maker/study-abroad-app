@@ -273,6 +273,7 @@ private struct TopPickCard: View {
                         Image(uiImage: picture)
                             .resizable()
                             .scaledToFill()
+                            .allowsHitTesting(false)
                     } else {
                         ProgressView()
                     }

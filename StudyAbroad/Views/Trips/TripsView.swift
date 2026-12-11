@@ -68,8 +68,16 @@ private struct ListContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    JournalLabel("The Field Journal")
-                    Spacer()
+                    JournalLabel("The Field Journal").lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 8)
+                    NavigationLink {
+                        ScrapbooksView()
+                    } label: {
+                        Label("Scrapbooks", systemImage: "book.closed.fill")
+                    }
+                    .buttonStyle(JournalSecondaryButtonStyle())
+                    .accessibilityIdentifier("scrapbooks")
+                    .fixedSize()
                     JournalGearButton(action: settings)
                 }
                 HStack(alignment: .center) {
@@ -83,7 +91,7 @@ private struct ListContent: View {
                 HStack {
                     JournalLabel(tab.sectionLabel)
                     Spacer()
-                    JournalLabel(String(format: "%02d trip%@", shown.count, shown.count == 1 ? "" : "s"),
+                    JournalLabel(shown.isEmpty ? "No trips yet" : String(format: "%02d trip%@", shown.count, shown.count == 1 ? "" : "s"),
                                  color: palette.secondary)
                 }
                 if shown.isEmpty {
@@ -145,7 +153,7 @@ struct TripCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             TripCoverView(style: trip.coverStyle == .map ? .map : .photo, coverAssetID: trip.coverAssetID,
-                          legs: legs, height: 230)
+                          legs: legs, height: 230, span: trip.span)
                 .overlay(alignment: .top) { WashiTape().offset(x: -30, y: 8) }
                 .overlay(alignment: .bottomLeading) {
                     if let tag { CoverTag(text: tag.text, dot: tag.dot).padding(16) }

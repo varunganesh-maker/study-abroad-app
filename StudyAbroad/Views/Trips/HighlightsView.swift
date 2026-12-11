@@ -5,6 +5,8 @@ import SwiftUI
 /// Photos / Notes filters. Tap a star to un-star.
 struct HighlightsView: View {
     let trip: Trip
+    /// Opened from Recap: "Recap" and back both go back to it, so the two never stack up.
+    var fromRecap = false
     @Environment(MemoryStore.self) private var store
     @Environment(\.modelContext) private var context
     @Query(sort: \TripHighlight.addedAt) private var allHighlights: [TripHighlight]
@@ -15,9 +17,10 @@ struct HighlightsView: View {
 
     var body: some View {
         JournalPage {
-            HighlightsContent(entries: entries, filter: $filter, recap: { openingRecap = true }, unstar: unstar)
+            HighlightsContent(entries: entries, filter: $filter, back: fromRecap ? "Recap" : "Trip",
+                              recap: fromRecap ? nil : { openingRecap = true }, unstar: unstar)
         }
-        .navigationDestination(isPresented: $openingRecap) { RecapView(trip: trip) }
+        .navigationDestination(isPresented: $openingRecap) { RecapView(trip: trip, fromHighlights: true) }
     }
 
     private var entries: [HighlightEntry] {
@@ -101,7 +104,9 @@ struct HighlightEntry: Identifiable {
 private struct HighlightsContent: View {
     let entries: [HighlightEntry]
     @Binding var filter: HighlightFilter
-    let recap: () -> Void
+    let back: String
+    /// nil when opened from Recap: the back button already goes there.
+    let recap: (() -> Void)?
     let unstar: (HighlightEntry) -> Void
     @Environment(\.journal) private var palette
 
@@ -110,8 +115,10 @@ private struct HighlightsContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                JournalTopBar(back: "Trip", label: "Keepsake index") {
-                    Button("Recap", action: recap).buttonStyle(JournalSecondaryButtonStyle())
+                JournalTopBar(back: back, label: "Keepsake index") {
+                    if let recap {
+                        Button("Recap", action: recap).buttonStyle(JournalSecondaryButtonStyle())
+                    }
                 }
                 Text("Highlights").font(JournalFont.pageTitle).foregroundStyle(palette.title)
                 Text("Everything you starred, in one place.").foregroundStyle(palette.secondary)

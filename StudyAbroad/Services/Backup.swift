@@ -107,12 +107,42 @@ struct BackupFile: Codable, Equatable {
         var dayNotes: [String: String]?
     }
 
+    /// A scrapbook and its pages (added Dec 2026; older backups don't have any). Pages hold Photos
+    /// keys only, never photo copies.
+    struct ScrapbookRecord: Codable, Equatable {
+        struct Page: Codable, Equatable {
+            var id: UUID
+            var order: Int
+            var title: String
+            var layout: String
+            var customFrames: [SlotFrame]
+            var slots: [PageSlot]
+            var note: String
+            var isStarred: Bool
+        }
+
+        var id: UUID
+        var title: String
+        var subtitle: String
+        var hasPeriod: Bool
+        var startDate: Date
+        var endDate: Date
+        var tripID: String
+        var createdAt: Date
+        var isFavorite: Bool
+        var baseLayout: String
+        var baseCustomFrames: [SlotFrame]
+        var picked: [String]
+        var pages: [Page]
+    }
+
     var version: Int = currentVersion
     var exportedAt: Date = .now
     var memories: [Memory] = []
     var visits: [Place] = []
     var wantToGo: [WantToGo]?
     var trips: [TripRecord]?
+    var scrapbooks: [ScrapbookRecord]?
     var autoAddMode: String?
     var autoAddStart: Date?
     var autoAddEnd: Date?
@@ -182,6 +212,7 @@ enum Backup {
                                 longitude: $0.longitude, city: $0.city, addedAt: $0.addedAt)
         }
         file.trips = tripRecords(context: context)
+        file.scrapbooks = scrapbookRecords(context: context)
         if let rule {
             file.autoAddMode = rule.mode.rawValue
             file.autoAddStart = rule.start
@@ -276,6 +307,7 @@ enum Backup {
         }
 
         restoreTrips(file.trips ?? [], into: context)
+        restoreScrapbooks(file.scrapbooks ?? [], into: context, localIDs: localIDs, assetExists: assetExists)
         try? context.save()
         return result
     }
@@ -365,6 +397,71 @@ enum Backup {
             for (day, text) in record.dayNotes ?? [:] where !text.isEmpty {
                 context.insert(TripDayNote(tripID: trip.id, dayKey: day, text: text))
             }
+        }
+    }
+
+    // MARK: Scrapbooks
+
+    private static func scrapbookRecords(context: ModelContext) -> [BackupFile.ScrapbookRecord]? {
+        let books = (try? context.fetch(FetchDescriptor<Scrapbook>())) ?? []
+        guard !books.isEmpty else { return nil }
+        let pages = (try? context.fetch(FetchDescriptor<ScrapbookPage>())) ?? []
+        return books.sorted { $0.createdAt < $1.createdAt }.map { book in
+            BackupFile.ScrapbookRecord(
+                id: book.id, title: book.title, subtitle: book.subtitle, hasPeriod: book.hasPeriod,
+                startDate: book.startDate, endDate: book.endDate, tripID: book.tripID, createdAt: book.createdAt,
+                isFavorite: book.isFavorite, baseLayout: book.baseLayoutRaw, baseCustomFrames: book.baseCustomFrames,
+                picked: book.pickedKeys,
+                pages: pages.filter { $0.scrapbookID == book.id }.sorted { $0.order < $1.order }.map {
+                    .init(id: $0.id, order: $0.order, title: $0.title, layout: $0.layoutRaw, customFrames: $0.customFrames,
+                          slots: $0.slots, note: $0.note, isStarred: $0.isStarred)
+                }
+            )
+        }
+    }
+
+    /// Adds scrapbooks that aren't on the phone yet (matched by id). The file could have been edited,
+    /// so everything is checked: keys must be on this phone (under their old id or this phone's id),
+    /// layouts must be known, custom slots are kept on the page, and a bad trip id is dropped.
+    private static func restoreScrapbooks(_ records: [BackupFile.ScrapbookRecord], into context: ModelContext,
+                                          localIDs: [String: String], assetExists: (String) -> Bool) {
+        let existing = Set(((try? context.fetch(FetchDescriptor<Scrapbook>())) ?? []).map(\.id))
+        func key(_ raw: String) -> String { restoredKeys([raw], localIDs: localIDs, assetExists: assetExists).first ?? "" }
+        for record in records where !existing.contains(record.id) {
+            let book = Scrapbook(title: record.title,
+                                 period: record.hasPeriod ? TripSpan(start: record.startDate, end: record.endDate) : nil)
+            book.id = record.id
+            book.subtitle = record.subtitle
+            book.tripID = UUID(uuidString: record.tripID)?.uuidString ?? ""
+            book.createdAt = record.createdAt
+            book.isFavorite = record.isFavorite
+            book.baseLayout = PageLayout(rawValue: record.baseLayout) ?? .oneBig
+            book.baseCustomFrames = Array(record.baseCustomFrames.prefix(PageLayout.maxCustomSlots)).map(\.clamped)
+            book.pickedKeys = restoredKeys(record.picked, localIDs: localIDs, assetExists: assetExists)
+            context.insert(book)
+            for (index, page) in record.pages.sorted(by: { $0.order < $1.order }).enumerated() {
+                let layout = PageLayout(rawValue: page.layout) ?? .oneBig
+                let frames = Array(page.customFrames.prefix(PageLayout.maxCustomSlots)).map(\.clamped)
+                let slots = page.slots.map { PageSlot(key: key($0.key), note: String($0.note.prefix(10_000))) }
+                let item = ScrapbookPage(scrapbookID: book.id, order: index, layout: layout,
+                                         customFrames: layout == .custom ? frames : [], slots: slots)
+                item.id = page.id
+                item.title = String(page.title.prefix(500))
+                item.note = String(page.note.prefix(10_000))
+                item.isStarred = page.isStarred
+                context.insert(item)
+            }
+        }
+    }
+
+    /// Photos keys that are safe and on this phone, in order, mapped to this phone's ids. Note keys
+    /// ("note-…") never go on pages, so they're dropped too.
+    static func restoredKeys(_ keys: [String], localIDs: [String: String], assetExists: (String) -> Bool) -> [String] {
+        keys.compactMap { key in
+            guard ScrapbookKeys.isUsable(key), !key.hasPrefix("note-") else { return nil }
+            if assetExists(key) { return key }
+            if let mapped = localIDs[key], assetExists(mapped) { return mapped }
+            return nil
         }
     }
 
