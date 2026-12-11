@@ -39,7 +39,8 @@ StudyAbroad/
                             CityCluster, Visit (SwiftData: detected visit + rating + recap + kind of place),
                             WantToGoPlace (SwiftData: the want-to-go list on For you),
                             Trip, TripLeg, ItineraryItem, TripHighlight (SwiftData: trips, linked by tripID),
-                            Scrapbook, ScrapbookPage (SwiftData: scrapbooks; pages hold memory keys, never copies)
+                            Scrapbook, ScrapbookPage (SwiftData: scrapbooks; pages = layout + slots of Photos keys
+                            + notes, never copies), PageLayout (5 presets + custom), PageSlot, SlotFrame
   Services/
     PhotoLibraryScanner     reads geotagged photos/videos from Photos
     UntaggedMediaPlacer     gives GPS-less videos the location of a photo taken within 2 h
@@ -63,7 +64,8 @@ StudyAbroad/
     PlaceKind               Apple Maps categories -> friendly names + Food/Sights/Nightlife + hidden-gem kinds
     Recommender             ranks For you picks from your ratings; plain reasons (pure, unit-tested)
     RecommendationSearch    Apple Maps search for a city's places, day trips, pictures (Look Around / map)
-    ScrapbookDrafter        first draft of a scrapbook (cover + pages per day, 6 memories/day max) + ScrapbookMaker
+    ScrapbookEditor         scrapbook page logic: autofill, move/swap/replace/remove, relayout (pure, tested);
+                            NoteMatcher (notes you wrote that fit a photo); ScrapbookMaker (saves)
     TripPlanner             trip dates, Current/Upcoming/Past, memories -> legs, 24-hour day grid, typed times (pure, tested)
   Views/
     Theme                   colours from the Figma mockups, the contrast rule, `.lightSheet()`
@@ -84,9 +86,11 @@ StudyAbroad/
     Trips/                  the "Field Journal" Trips screens (Figma page "Trips"; PNG exports in project files
                             designs/trips/): JournalTheme (dark/light palette, shared pieces), TripsView (tab),
                             NewTripView, TripPageView, TripCoverView (+ cover options), JournalSettingsView
-    Scrapbook/              Scrapbook v1 (from the Trips list or a trip page): ScrapbooksView (list + New),
-                            ScrapbookView (swipe pages), ScrapbookPageView (4 templates from the Figma Field kit),
-                            ScrapbookPageEditor (template, words, memories, captions), ArrangePagesView
+    Scrapbook/              Scrapbook (Figma frames in project files designs/scrapbook/; from the Trips list or a
+                            trip page): ScrapbooksView, NewScrapbookFlow (start, pick media, more dates, base
+                            template, make your own, fill), ScrapbookViewer (page curl, 1/2 pages, Fill a page,
+                            Page overview), PageCanvas (draws a kraft page), EditPageView (change layout, edit
+                            photo: move/swap/replace/remove), AddNoteView (matched notes, write a note), ScrapbookTheme
     CameraPicker, LocationPickerView, PermissionView, AssetThumbnail (also draws note cards)
 StudyAbroadTests/           unit tests (Swift Testing), no photos needed; CI runs these
 StudyAbroadUITests/         UI tests (XCTest) driving the app; need photos in the simulator
