@@ -34,7 +34,12 @@ struct TripsView: View {
         .sheet(isPresented: $showingSettings) {
             JournalSettingsView()
         }
-        .onAppear(perform: openLiveTripOnce)
+        // Push the live trip a moment after the tab appears: pushing during the first appearance left
+        // the trip page's back and gear buttons dead.
+        .task {
+            try? await Task.sleep(for: .milliseconds(150))
+            openLiveTripOnce()
+        }
     }
 
     /// The tab opens on the live trip the first time it's shown.
@@ -68,8 +73,8 @@ private struct ListContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    JournalLabel("The Field Journal")
-                    Spacer()
+                    JournalLabel("The Field Journal").lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 8)
                     NavigationLink {
                         ScrapbooksView()
                     } label: {
@@ -77,6 +82,7 @@ private struct ListContent: View {
                     }
                     .buttonStyle(JournalSecondaryButtonStyle())
                     .accessibilityIdentifier("scrapbooks")
+                    .fixedSize()
                     JournalGearButton(action: settings)
                 }
                 HStack(alignment: .center) {

@@ -122,14 +122,22 @@ struct JournalPage<Content: View>: View {
 }
 
 /// Before iOS 26 the tab bar is a solid strip in the page colour. From iOS 26 it's a floating glass
-/// bar that picks dark or light text from whatever scrolls behind it; forcing a colour scheme there
-/// gave white tab labels over the beige itinerary paper (contrast rule), so leave it to the system.
+/// bar that shows what scrolls behind it, so the strip under it is painted in the page colour
+/// (white tab labels over the beige itinerary paper broke the contrast rule).
 private struct JournalTabBar: ViewModifier {
     let palette: JournalPalette
 
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
+            // Keep the page colour behind the glass bar, so its labels always sit on the theme's own
+            // background (no beige paper or light rows showing through it).
             content
+                .toolbarColorScheme(palette.colorScheme, for: .tabBar)
+                .overlay(alignment: .bottom) {
+                    palette.page.frame(height: 1)
+                        .ignoresSafeArea(.container, edges: .bottom)
+                        .allowsHitTesting(false)
+                }
         } else {
             content
                 .toolbarBackground(palette.page, for: .tabBar)

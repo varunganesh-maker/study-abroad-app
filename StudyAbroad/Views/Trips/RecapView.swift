@@ -8,7 +8,6 @@ struct RecapView: View {
     let trip: Trip
     /// Opened from Highlights: "Highlights" and back both go back to it, so the two never stack up.
     var fromHighlights = false
-    @Environment(\.dismiss) private var dismiss
     @Environment(MemoryStore.self) private var store
     @Query(sort: \TripLeg.order) private var allLegs: [TripLeg]
     @Query(sort: \TripHighlight.addedAt) private var allHighlights: [TripHighlight]
@@ -26,7 +25,7 @@ struct RecapView: View {
                          memoryCount: memories.count,
                          featured: featured(memories: memories),
                          back: fromHighlights ? "Highlights" : "Trip",
-                         highlights: { if fromHighlights { dismiss() } else { openingHighlights = true } },
+                         highlights: fromHighlights ? nil : { openingHighlights = true },
                          makeVideo: { showingVideoNote = true })
         }
         .navigationDestination(isPresented: $openingHighlights) { HighlightsView(trip: trip, fromRecap: true) }
@@ -85,7 +84,8 @@ private struct RecapContent: View {
     let memoryCount: Int
     let featured: String?
     let back: String
-    let highlights: () -> Void
+    /// nil when opened from Highlights: the back button already goes there.
+    let highlights: (() -> Void)?
     let makeVideo: () -> Void
     @Environment(\.journal) private var palette
 
@@ -93,7 +93,9 @@ private struct RecapContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 JournalTopBar(back: back, label: "Scrapbook article") {
-                    Button("Highlights", action: highlights).buttonStyle(JournalSecondaryButtonStyle())
+                    if let highlights {
+                        Button("Highlights", action: highlights).buttonStyle(JournalSecondaryButtonStyle())
+                    }
                 }
                 Text("Trip recap").font(JournalFont.pageTitle).foregroundStyle(palette.title)
                 Text("Preview · updates as you add to the journal.").foregroundStyle(palette.secondary)

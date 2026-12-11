@@ -129,6 +129,15 @@ struct NewScrapbookFlow: View {
 
     // MARK: 02 · Pick media
 
+    /// The dates chip, plus "+ Add from before/after these dates" when the book has dates.
+    @ViewBuilder
+    private var dateChips: some View {
+        ScrapChip(title: shownPeriod.map { TripText.dates($0) } ?? "All dates")
+        if period != nil {
+            ScrapChip(title: "+ Add from before/after these dates") { step = .moreDates }
+        }
+    }
+
     private var mediaStep: some View {
         let shown = shownPeriod
         let all = ScrapbookMemories.media(store)
@@ -140,11 +149,10 @@ struct NewScrapbookFlow: View {
                                 onBack: { if trip == nil { step = .start } else { dismiss() } })
                     ScrapHeading(title: "Pick media", subtitle: "Select as many photos and videos as you like.")
                     JournalLabel(chosenTrip != nil ? "Trip dates" : (period != nil ? "Dates" : "All your photos"))
-                    HStack(spacing: 8) {
-                        ScrapChip(title: shown.map { TripText.dates($0) } ?? "All dates")
-                        if period != nil {
-                            ScrapChip(title: "+ Add from before/after these dates") { step = .moreDates }
-                        }
+                    // Side by side when they fit, else stacked (the long chip was getting cut off).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { dateChips }
+                        VStack(alignment: .leading, spacing: 8) { dateChips }
                     }
                     HStack {
                         JournalLabel("Camera roll")

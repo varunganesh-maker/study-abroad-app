@@ -434,6 +434,7 @@ struct MovePickPageView: View {
     let slot: Int
     let close: () -> Void
     @Environment(MemoryStore.self) private var store
+    @Environment(\.modelContext) private var context
     @Query(sort: \ScrapbookPage.order) private var allPages: [ScrapbookPage]
     @State private var target: Int?
     @State private var picking = false
@@ -465,9 +466,19 @@ struct MovePickPageView: View {
                                 .opacity(open == 0 ? 0.55 : 1)
                             }
                         }
-                        if pages.count < 2 {
-                            ScrapHint(text: "This book has one page. Add a page on Page overview first.")
+                        // Never a dead end: a fresh page always has room.
+                        ScrapOptionRow(title: "A new page", detail: "Added at the end of the book",
+                                       accessory: .chevron, highlighted: false,
+                                       action: {
+                                           _ = ScrapbookMaker.addPage(to: book, after: pages, context: context)
+                                           target = pages.count
+                                       }) {
+                            Image(systemName: "plus").font(.title3.weight(.semibold))
+                                .foregroundStyle(ScrapColors.ink)
+                                .frame(width: 70, height: 66)
+                                .background(ScrapColors.kraft, in: RoundedRectangle(cornerRadius: 4))
                         }
+                        .accessibilityIdentifier("moveToNewPage")
                     }
                     .padding(.horizontal, 20)
                     .padding(.bottom, 24)

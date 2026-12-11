@@ -7,7 +7,6 @@ struct HighlightsView: View {
     let trip: Trip
     /// Opened from Recap: "Recap" and back both go back to it, so the two never stack up.
     var fromRecap = false
-    @Environment(\.dismiss) private var dismiss
     @Environment(MemoryStore.self) private var store
     @Environment(\.modelContext) private var context
     @Query(sort: \TripHighlight.addedAt) private var allHighlights: [TripHighlight]
@@ -19,7 +18,7 @@ struct HighlightsView: View {
     var body: some View {
         JournalPage {
             HighlightsContent(entries: entries, filter: $filter, back: fromRecap ? "Recap" : "Trip",
-                              recap: { if fromRecap { dismiss() } else { openingRecap = true } }, unstar: unstar)
+                              recap: fromRecap ? nil : { openingRecap = true }, unstar: unstar)
         }
         .navigationDestination(isPresented: $openingRecap) { RecapView(trip: trip, fromHighlights: true) }
     }
@@ -106,7 +105,8 @@ private struct HighlightsContent: View {
     let entries: [HighlightEntry]
     @Binding var filter: HighlightFilter
     let back: String
-    let recap: () -> Void
+    /// nil when opened from Recap: the back button already goes there.
+    let recap: (() -> Void)?
     let unstar: (HighlightEntry) -> Void
     @Environment(\.journal) private var palette
 
@@ -116,7 +116,9 @@ private struct HighlightsContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 JournalTopBar(back: back, label: "Keepsake index") {
-                    Button("Recap", action: recap).buttonStyle(JournalSecondaryButtonStyle())
+                    if let recap {
+                        Button("Recap", action: recap).buttonStyle(JournalSecondaryButtonStyle())
+                    }
                 }
                 Text("Highlights").font(JournalFont.pageTitle).foregroundStyle(palette.title)
                 Text("Everything you starred, in one place.").foregroundStyle(palette.secondary)

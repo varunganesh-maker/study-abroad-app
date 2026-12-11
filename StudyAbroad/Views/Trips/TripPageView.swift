@@ -136,6 +136,7 @@ private struct TripPageContent: View {
                 Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(palette.label)
             }
             .padding(.horizontal, 16)
+            .padding(.vertical, 10)
             .frame(minHeight: 64)
             .background(palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }

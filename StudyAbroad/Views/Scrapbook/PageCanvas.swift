@@ -100,7 +100,7 @@ struct PageCanvas: View {
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 8) {
             Spacer()
             if page.layout != .photoNote {
                 noteText
@@ -142,6 +142,8 @@ struct PageCanvas: View {
         } else if mode == .edit {
             Text("Tap to write a note on the page")
                 .font(ScrapFont.hand(18))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .foregroundStyle(ScrapColors.inkSoft.opacity(0.7))
         }
     }
