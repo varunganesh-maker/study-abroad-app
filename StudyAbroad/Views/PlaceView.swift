@@ -27,7 +27,7 @@ struct PlaceView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(visit.displayName)
-                    .font(.largeTitle.bold())
+                    .font(JournalFont.cardTitle)
                     .foregroundStyle(.primary)
                 if !whereText.isEmpty {
                     Text(whereText)
@@ -61,7 +61,7 @@ struct PlaceView: View {
                 .padding(.top, 18)
 
                 Text("Your visits")
-                    .font(.title2.bold())
+                    .font(JournalFont.sectionTitle)
                     .foregroundStyle(.primary)
                     .padding(.top, 26)
                     .padding(.bottom, 10)
@@ -93,12 +93,12 @@ struct PlaceView: View {
                         Label("Rate again", systemImage: "star")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(JournalPrimaryButtonStyle())
                     Button(action: openInMaps) {
                         Label("Open in Maps", systemImage: "map")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(JournalSecondaryButtonStyle())
                 }
                 .controlSize(.large)
                 .padding(.top, 26)
@@ -107,6 +107,7 @@ struct PlaceView: View {
             .padding(.bottom, 30)
         }
         .navigationBarTitleDisplayMode(.inline)
+        .journalPage() // same page as the rest of the journal
         .fullScreenCover(item: $playing) { request in
             MemoryViewer(title: visit.displayName, memories: request.memories, start: request.start)
         }
@@ -134,7 +135,7 @@ struct PlaceView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(JournalCardStyle(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func play(_ memory: PhotoMemory) {

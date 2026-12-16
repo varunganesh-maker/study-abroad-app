@@ -147,6 +147,26 @@ private struct JournalTabBar: ViewModifier {
     }
 }
 
+extension View {
+    /// The journal page look (background, palette, light/dark text, tab bar) on an older screen,
+    /// keeping its own navigation bar. Theme follows Settings › Journal theme.
+    func journalPage() -> some View { modifier(JournalPageLook()) }
+}
+
+private struct JournalPageLook: ViewModifier {
+    @AppStorage(JournalSettings.themeKey) private var themeRaw = "dark"
+
+    func body(content: Content) -> some View {
+        let palette = JournalSettings.palette(themeRaw)
+        content
+            .background(palette.page.ignoresSafeArea())
+            .tint(palette.accent)
+            .environment(\.journal, palette)
+            .environment(\.colorScheme, palette.colorScheme)
+            .modifier(JournalTabBar(palette: palette))
+    }
+}
+
 /// "THE FIELD JOURNAL" style label.
 struct JournalLabel: View {
     @Environment(\.journal) private var palette
@@ -296,4 +316,14 @@ struct CoverTag: View {
         .padding(.vertical, 6)
         .background(Color(hex: 0xEFC986), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
+}
+
+/// The journal's card colour as a fill (`.background(.journalCard, in: …)`), read from the page's
+/// palette, so older screens inside a JournalPage get the same cards as Trips and Scrapbook.
+struct JournalCardStyle: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color { environment.journal.card }
+}
+
+extension ShapeStyle where Self == JournalCardStyle {
+    static var journalCard: JournalCardStyle { JournalCardStyle() }
 }

@@ -18,6 +18,7 @@ struct RatingsView: View {
     @State private var location = LocationProvider()
     @State private var capturing = false
     @State private var message: String?
+    @AppStorage(JournalSettings.themeKey) private var themeRaw = "dark"
 
     var body: some View {
         NavigationStack {
@@ -36,6 +37,7 @@ struct RatingsView: View {
                             }
                             .buttonStyle(.plain)
                         }
+                        .listRowBackground(Rectangle().fill(.journalCard))
                     } header: {
                         Text("Waiting for a rating · \(waiting.count)")
                     }
@@ -46,6 +48,7 @@ struct RatingsView: View {
                         Text("Places you rate show up here. Visits are noticed on their own when location is set to Always, or tap ＋ when you're somewhere worth remembering.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .listRowBackground(Rectangle().fill(.journalCard))
                     }
                     ForEach(rated) { visit in
                         NavigationLink {
@@ -56,6 +59,7 @@ struct RatingsView: View {
                         }
                     }
                     .onDelete(perform: delete)
+                    .listRowBackground(Rectangle().fill(.journalCard))
                 } header: {
                     Text("Recently remembered")
                 }
@@ -69,13 +73,16 @@ struct RatingsView: View {
                         let here = CLLocationManager().location?.coordinate ?? surryHills
                         visits.record(coordinate: here, arrival: .now.addingTimeInterval(-55 * 60), departure: .now)
                     }
+                    .listRowBackground(Rectangle().fill(.journalCard))
                 } footer: {
                     Text("Debug builds only.")
                 }
                 #endif
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
             .toolbar(.hidden, for: .navigationBar)
+            .journalPage() // same navy (or light paper) page as Trips and Scrapbook
             .sheet(isPresented: $capturing) {
                 CaptureView()
             }
@@ -85,15 +92,19 @@ struct RatingsView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
+            JournalLabel("The Field Journal")
             HStack(alignment: .center) {
                 Text("Your ratings")
-                    .font(.largeTitle.bold())
+                    .font(JournalFont.pageTitle)
+                    .foregroundStyle(JournalSettings.palette(themeRaw).title)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Spacer()
                 Button(action: iWasHere) {
                     Image(systemName: "plus")
                         .font(.title2.weight(.semibold))
                         .frame(width: 52, height: 52)
-                        .background(Color(.secondarySystemBackground), in: Circle())
+                        .background(JournalCardStyle(), in: Circle())
                 }
                 .accessibilityLabel("I was here")
                 .accessibilityIdentifier("iWasHereButton")
@@ -120,7 +131,7 @@ struct RatingsView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .background(JournalCardStyle(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             }
             .buttonStyle(.plain)
             .padding(.top, 20)

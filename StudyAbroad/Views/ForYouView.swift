@@ -19,6 +19,7 @@ struct ForYouView: View {
     @State private var isLoading = false
     @State private var message: String?
     @FocusState private var searchFocused: Bool
+    @AppStorage(JournalSettings.themeKey) private var themeRaw = "dark"
 
     var body: some View {
         NavigationStack {
@@ -36,6 +37,7 @@ struct ForYouView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .toolbar(.hidden, for: .navigationBar)
+            .journalPage() // same navy (or light paper) page as Trips and Scrapbook
         }
         .task {
             location.refresh()
@@ -56,8 +58,10 @@ struct ForYouView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
+            JournalLabel("The Field Journal")
             Text("For you")
-                .font(.largeTitle.bold())
+                .font(JournalFont.pageTitle)
+                .foregroundStyle(JournalSettings.palette(themeRaw).title)
             Text("Good places. Your kind of good.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -112,7 +116,7 @@ struct ForYouView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(JournalCardStyle(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     // MARK: Picks
@@ -171,7 +175,7 @@ struct ForYouView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(JournalCardStyle(), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             .padding(.top, 28)
         }
@@ -268,7 +272,7 @@ private struct TopPickCard: View {
                 RecommendationSearch.openInMaps(name: pick.candidate.name, coordinate: pick.candidate.coordinate)
             } label: {
                 ZStack {
-                    Color(.secondarySystemBackground)
+                    Rectangle().fill(.journalCard)
                     if let picture {
                         Image(uiImage: picture)
                             .resizable()
@@ -337,7 +341,7 @@ private struct PickSection: View {
                     .buttonStyle(.plain)
                 }
             }
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(JournalCardStyle(), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             Text("Apple Maps · \(sourceLine)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
