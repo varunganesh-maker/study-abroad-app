@@ -27,6 +27,13 @@ struct ScrapbookViewer: View {
     @State private var renaming: ScrapbookPage?
     @State private var newTitle = ""
     @State private var didStartFilling = false
+    /// In the 2-page view, "Edit page" / "+ Add note" first ask which of the two pages.
+    @State private var choosingSide: SideAction?
+
+    enum SideAction: Identifiable {
+        case edit, note
+        var id: Self { self }
+    }
 
     private var pages: [ScrapbookPage] { allPages.filter { $0.scrapbookID == book.id } }
 
@@ -40,8 +47,8 @@ struct ScrapbookViewer: View {
                           tapNote: { route = .addNote($0.id, slot: nil) },
                           tapTitle: { newTitle = $0.title; renaming = $0 },
                           star: { $0.isStarred.toggle(); try? context.save() },
-                          edit: { if let page = current(pages) { route = .editPage(page.id) } },
-                          addNote: { if let page = current(pages) { route = .addNote(page.id, slot: nil) } },
+                          edit: { act(.edit, pages: pages) },
+                          addNote: { act(.note, pages: pages) },
                           overview: { route = .overview })
         }
         .navigationDestination(item: $route) { route in
@@ -59,20 +66,57 @@ struct ScrapbookViewer: View {
             }
             Button("Cancel", role: .cancel) { renaming = nil }
         }
-        .onAppear {
-            if startFilling, !didStartFilling, let first = pages.first {
-                didStartFilling = true
-                route = .fill(first.id, slot: nil)
+        .confirmationDialog(choosingSide == .note ? "Add a note to which page?" : "Edit which page?",
+                            isPresented: Binding(get: { choosingSide != nil }, set: { if !$0 { choosingSide = nil } }),
+                            titleVisibility: .visible, presenting: choosingSide) { action in
+            ForEach(visible(pages), id: \.self) { number in
+                let page = pages[number]
+                Button(page.title.isEmpty ? "Page \(number + 1)" : "Page \(number + 1) · \(page.title)") {
+                    open(action, page)
+                }
             }
         }
+        .onAppear(perform: fillAfterCreating)
+        // From a trip page the viewer appears before "I'll fill it myself" is known.
+        .onChange(of: startFilling) { _, _ in fillAfterCreating() }
         .onChange(of: pages.count) { _, count in
-            index = min(index, max(0, count - 1))
+            setIndex(min(index, max(0, count - 1)))
+        }
+        .onChange(of: spread) { _, _ in setIndex(index) }
+    }
+
+    private func fillAfterCreating() {
+        if startFilling, !didStartFilling, let first = pages.first {
+            didStartFilling = true
+            route = .fill(first.id, slot: nil)
         }
     }
 
-    /// The page on the left of the current view.
-    private func current(_ pages: [ScrapbookPage]) -> ScrapbookPage? {
-        pages.indices.contains(index) ? pages[index] : pages.first
+    /// In the 2-page view the index is always the left page of a spread.
+    private func setIndex(_ value: Int) {
+        let clamped = max(0, value)
+        index = spread ? clamped - clamped % 2 : clamped
+    }
+
+    /// The page(s) on screen: one, or the two of a spread.
+    private func visible(_ pages: [ScrapbookPage]) -> [Int] {
+        (spread ? [index, index + 1] : [index]).filter { pages.indices.contains($0) }
+    }
+
+    private func act(_ action: SideAction, pages: [ScrapbookPage]) {
+        let shown = visible(pages)
+        if shown.count > 1 {
+            choosingSide = action
+        } else if let page = shown.first.map({ pages[$0] }) ?? pages.first {
+            open(action, page)
+        }
+    }
+
+    private func open(_ action: SideAction, _ page: ScrapbookPage) {
+        switch action {
+        case .edit: route = .editPage(page.id)
+        case .note: route = .addNote(page.id, slot: nil)
+        }
     }
 
     private func tap(page: ScrapbookPage, slot: Int, byKey: [String: PhotoMemory]) {
@@ -90,11 +134,12 @@ struct ScrapbookViewer: View {
         switch route {
         case .editPage(let id):
             if let page = pages.first(where: { $0.id == id }) {
-                EditPageView(book: book, page: page, jump: { index = $0 })
+                EditPageView(book: book, page: page, jump: { setIndex($0) })
             }
         case .fill(let id, let slot):
             if let page = pages.first(where: { $0.id == id }) {
-                FillPageView(book: book, startPage: page, startSlot: slot, jump: { index = $0 })
+                FillPageView(book: book, startPage: page, startSlot: slot, creating: startFilling && slot == nil,
+                             jump: { setIndex($0) })
             }
         case .addNote(let id, let slot):
             if let page = pages.first(where: { $0.id == id }) {
@@ -102,7 +147,8 @@ struct ScrapbookViewer: View {
                             slot: slot, backTitle: "Viewer")
             }
         case .overview:
-            PageOverviewView(book: book, current: index, jump: { index = $0 })
+            PageOverviewView(book: book, currentID: pages.indices.contains(index) ? pages[index].id : nil,
+                             jump: { setIndex($0) })
         }
     }
 }
@@ -277,24 +323,7 @@ struct PageCurlView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: UIPageViewController, context: Context) {
         context.coordinator.parent = self
-        guard count > 0 else {
-            controller.setViewControllers([context.coordinator.blank()], direction: .forward, animated: false)
-            return
-        }
-        let target = min(max(0, index), count - 1)
-        let shown = (controller.viewControllers?.first as? Page)?.index
-        if let shown, shown == target, !context.coordinator.isTurning {
-            // Same page: just redraw it (a caption, note or photo may have changed).
-            (controller.viewControllers?.first as? Page)?.rootView = content(target)
-        } else if !context.coordinator.isTurning {
-            let direction: UIPageViewController.NavigationDirection = (shown ?? 0) <= target ? .forward : .reverse
-            let coordinator = context.coordinator
-            let animated = shown != nil
-            coordinator.isTurning = animated
-            controller.setViewControllers([coordinator.page(target)], direction: direction, animated: animated) { _ in
-                coordinator.isTurning = false
-            }
-        }
+        context.coordinator.sync(controller)
     }
 
     final class Page: UIHostingController<AnyView> {
@@ -306,6 +335,33 @@ struct PageCurlView: UIViewControllerRepresentable {
         var isTurning = false
 
         init(_ parent: PageCurlView) { self.parent = parent }
+
+        /// Shows the page the binding asks for. A request that comes in mid-turn (fast taps on ‹ ›)
+        /// is applied when the turn ends, so the label and the page never drift apart.
+        func sync(_ controller: UIPageViewController) {
+            guard parent.count > 0 else {
+                controller.setViewControllers([blank()], direction: .forward, animated: false)
+                return
+            }
+            guard !isTurning else { return }
+            let target = min(max(0, parent.index), parent.count - 1)
+            let shown = (controller.viewControllers?.first as? Page)?.index
+            if let shown, shown == target {
+                // Same page: just redraw it (a caption, note or photo may have changed).
+                (controller.viewControllers?.first as? Page)?.rootView = parent.content(target)
+                return
+            }
+            let direction: UIPageViewController.NavigationDirection = (shown ?? 0) <= target ? .forward : .reverse
+            let animated = shown != nil
+            isTurning = animated
+            controller.setViewControllers([page(target)], direction: direction, animated: animated) { [weak self, weak controller] _ in
+                guard let self else { return }
+                self.isTurning = false
+                if animated, let controller {
+                    DispatchQueue.main.async { self.sync(controller) }
+                }
+            }
+        }
 
         func page(_ index: Int) -> Page {
             let page = Page(rootView: parent.content(index))
@@ -340,6 +396,7 @@ struct PageCurlView: UIViewControllerRepresentable {
                 parent.index = index
             }
             isTurning = false
+            DispatchQueue.main.async { self.sync(controller) }
         }
     }
 }
@@ -349,6 +406,8 @@ struct FillPageView: View {
     let book: Scrapbook
     let startPage: ScrapbookPage
     let startSlot: Int?
+    /// Right after "I'll fill it myself": the last step of making the book.
+    var creating = false
     let jump: (Int) -> Void
     @Environment(MemoryStore.self) private var store
     @Environment(\.modelContext) private var context
@@ -369,7 +428,7 @@ struct FillPageView: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        ScrapTopBar(back: "Viewer", label: "03 / 03 · Manual")
+                        ScrapTopBar(back: creating ? "Book" : "Viewer", label: creating ? "03 / 03 · Manual" : "Fill a page")
                         ScrapHeading(title: "Fill a page", subtitle: "Tap an empty slot to choose a photo or video.")
                         if pages.indices.contains(index) {
                             let page = pages[index]
@@ -449,8 +508,10 @@ struct FillPageView: View {
             return
         }
         var slots = page.slots
-        slots[slot] = PageSlot(key: memory.id)
+        var notes = book.trayNotes
+        slots[slot] = PageSlot(key: memory.id, note: notes.removeValue(forKey: memory.id) ?? "")
         page.slots = slots
+        book.trayNotes = notes
         try? context.save()
         chosenSlot = firstEmpty(page)
     }
@@ -469,7 +530,8 @@ struct FillPageView: View {
 /// Figma "20 · Page overview": tap a page to jump to it, drag to reorder. Also add and delete pages.
 struct PageOverviewView: View {
     let book: Scrapbook
-    let current: Int
+    /// The page on screen in the viewer (by id, so the highlight follows it through a reorder).
+    let currentID: UUID?
     let jump: (Int) -> Void
     @Environment(MemoryStore.self) private var store
     @Environment(\.modelContext) private var context
@@ -490,8 +552,8 @@ struct PageOverviewView: View {
                         ScrapHeading(title: "Page overview", subtitle: "Tap to jump. Hold the handle to reorder.")
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                             ForEach(Array(pages.enumerated()), id: \.element.id) { number, page in
-                                OverviewCard(page: page, number: number + 1, cover: page.keys.compactMap { byKey[$0] }.first,
-                                             isCurrent: number == current)
+                                OverviewCard(page: page, number: number + 1, memories: byKey,
+                                             isCurrent: page.id == currentID)
                                     .onTapGesture {
                                         jump(number)
                                         dismiss()
@@ -505,7 +567,7 @@ struct PageOverviewView: View {
                                     .overlay(alignment: .topTrailing) {
                                         Button { deleting = page } label: {
                                             Image(systemName: "trash").font(.caption)
-                                                .foregroundStyle(ScrapColors.inkSoft) // sits on kraft paper
+                                                .foregroundStyle(JournalSettings.palette(themeRaw).secondary) // on the card
                                                 .frame(width: 36, height: 36)
                                         }
                                         .buttonStyle(.plain)
@@ -529,7 +591,16 @@ struct PageOverviewView: View {
         .confirmationDialog("Delete this page?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible) {
             Button("Delete page", role: .destructive) {
-                if let deleting { ScrapbookMaker.delete(deleting, from: pages, context: context) }
+                // Delete on the next tick, after the viewer behind has let go of the page.
+                if let doomed = deleting {
+                    let all = pages
+                    // Keep the viewer on the same page (or the one before a deleted current page).
+                    if let number = all.firstIndex(where: { $0.id == doomed.id }),
+                       let current = all.firstIndex(where: { $0.id == currentID }), number <= current {
+                        jump(max(0, current - 1))
+                    }
+                    DispatchQueue.main.async { ScrapbookMaker.delete(doomed, from: all, context: context) }
+                }
                 deleting = nil
             }
         } message: {
@@ -552,7 +623,7 @@ struct PageOverviewView: View {
 private struct OverviewCard: View {
     let page: ScrapbookPage
     let number: Int
-    let cover: PhotoMemory?
+    let memories: [String: PhotoMemory]
     let isCurrent: Bool
     @Environment(\.journal) private var palette
 
@@ -560,16 +631,11 @@ private struct OverviewCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 6) {
                 VStack(spacing: 4) {
-                    Group {
-                        if let cover {
-                            AssetThumbnail(memory: cover, width: 110, height: 72)
-                        } else {
-                            KraftPaper()
-                        }
-                    }
-                    .frame(height: 72)
-                    .frame(maxWidth: .infinity)
-                    .clipped()
+                    // The page itself, small: its layout, photos and note.
+                    PageCanvas(page: page, number: number, total: number, memories: memories,
+                               caption: { _ in "" }, mode: .thumbnail)
+                        .frame(height: 110)
+                        .frame(maxWidth: .infinity)
                     Text(String(format: "%02d", number)).font(.caption.weight(.bold)).foregroundStyle(ScrapColors.ink)
                 }
                 .padding(6)

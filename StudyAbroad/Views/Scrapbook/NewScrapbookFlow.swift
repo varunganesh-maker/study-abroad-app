@@ -31,6 +31,7 @@ struct NewScrapbookFlow: View {
     @State private var layout: PageLayout = .oneBig
     @State private var customFrames: [SlotFrame] = PageLayout.customStart(count: 3)
     @State private var autofill = true
+    @State private var isCreating = false
     /// This view sits outside JournalPage, so it reads the theme itself.
     @AppStorage(JournalSettings.themeKey) private var themeRaw = "dark"
     private var palette: JournalPalette { JournalSettings.palette(themeRaw) }
@@ -76,6 +77,15 @@ struct NewScrapbookFlow: View {
             .transition(.opacity)
         }
         .animation(.easeInOut(duration: 0.2), value: step)
+        // New dates or a new trip: keep only the picks that still fall in them (picks you can't
+        // see in the grid would otherwise still go into the book), and drop the widened range.
+        .onChange(of: period) { _, newPeriod in
+            shownStart = nil
+            shownEnd = nil
+            guard let newPeriod else { return }
+            let byKey = ScrapbookMemories.byKey(store)
+            picked = picked.filter { key in byKey[key]?.takenAt.map { newPeriod.contains($0) } ?? false }
+        }
         .onAppear {
             if let trip {
                 title = trip.name
@@ -235,6 +245,8 @@ struct NewScrapbookFlow: View {
     }
 
     private func create() {
+        guard !isCreating else { return } // a fast double tap would make two books
+        isCreating = true
         let typed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let book = ScrapbookMaker.create(
             title: typed.isEmpty ? (chosenTrip?.name ?? "Untitled scrapbook") : typed,
@@ -285,6 +297,10 @@ private struct DateRows: View {
         VStack(spacing: 10) {
             DateRow(title: "From", date: $start, step: -1)
             DateRow(title: "Through", date: $end, step: 1, minimum: start)
+        }
+        // Moving "From" past "Through" pushes "Through" along, so the range is never backwards.
+        .onChange(of: start) { _, newStart in
+            if end < newStart { end = newStart }
         }
     }
 }

@@ -33,6 +33,9 @@ final class Scrapbook {
     /// Everything picked for this book, in the order picked, one key per line. Items not on a page
     /// yet wait in the "Selected media" tray.
     var pickedKeysText: String = ""
+    /// Notes of photos waiting in the tray (key → note), e.g. after a smaller layout pushed them off a
+    /// page. They go back on with the photo. JSON; "" = none.
+    var trayNotesJSON: String = ""
 
     init(title: String, period: TripSpan?) {
         self.title = title
@@ -58,6 +61,14 @@ final class Scrapbook {
     var pickedKeys: [String] {
         get { pickedKeysText.split(separator: "\n").map(String.init) }
         set { pickedKeysText = ScrapbookKeys.clean(newValue).joined(separator: "\n") }
+    }
+
+    var trayNotes: [String: String] {
+        get { (try? JSONDecoder().decode([String: String].self, from: Data(trayNotesJSON.utf8))) ?? [:] }
+        set {
+            let kept = newValue.filter { !$0.value.isEmpty }
+            trayNotesJSON = kept.isEmpty ? "" : (String(data: (try? JSONEncoder().encode(kept)) ?? Data(), encoding: .utf8) ?? "")
+        }
     }
 }
 

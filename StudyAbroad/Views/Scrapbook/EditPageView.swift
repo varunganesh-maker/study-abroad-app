@@ -22,9 +22,11 @@ struct EditPageView: View {
     @State private var newTitle = ""
     @State private var confirmingDelete = false
 
-    struct AddRequest: Identifiable {
+    struct AddRequest: Identifiable, Hashable {
         var extended: Bool
-        var id: Bool { extended }
+        /// The empty spot that was tapped: the first photo picked goes there.
+        var slot: Int? = nil
+        var id: Self { self }
     }
 
     private var pages: [ScrapbookPage] { allPages.filter { $0.scrapbookID == book.id } }
@@ -45,7 +47,7 @@ struct EditPageView: View {
                                        if page.slots.indices.contains(slot), byKey[page.slots[slot].key] != nil {
                                            editingSlot = slot
                                        } else {
-                                           adding = AddRequest(extended: false)
+                                           adding = AddRequest(extended: false, slot: slot)
                                        }
                                    },
                                    onDropSlot: { from, to in
@@ -93,7 +95,16 @@ struct EditPageView: View {
         }
         .sheet(item: $adding) { request in
             AddMediaSheet(book: book, exclude: Set(pages.flatMap(\.keys)), startExtended: request.extended) { keys in
-                let added = ScrapbookMaker.add(keys, to: page, in: book, pages: pages, context: context)
+                var rest = keys
+                if let slot = request.slot, page.slots.indices.contains(slot), let first = keys.first {
+                    var slots = page.slots
+                    slots[slot] = PageSlot(key: first)
+                    page.slots = slots
+                    book.pickedKeys = book.pickedKeys + [first]
+                    rest.removeFirst()
+                    try? context.save()
+                }
+                let added = ScrapbookMaker.add(rest, to: page, in: book, pages: pages, context: context)
                 if added > 0 { jump(number - 1) }
             }
         }
@@ -146,7 +157,7 @@ struct ChangeLayoutView: View {
         let keeps = page.note.isEmpty ? "Your existing photos stay on this page." : "Your existing photos and note stay on this page."
         if photos > fits {
             let extra = photos - fits
-            return "\(extra) photo\(extra == 1 ? "" : "s") won't fit and will wait in the book's tray (Fill a page)."
+            return "\(extra) photo\(extra == 1 ? "" : "s") won't fit and will wait in the book's tray, notes and all (Fill a page)."
         }
         return keeps
     }
@@ -467,12 +478,10 @@ struct MovePickPageView: View {
                             }
                         }
                         // Never a dead end: a fresh page always has room.
+                        // The page is only made on "Go to new page", so tapping around adds nothing.
                         ScrapOptionRow(title: "A new page", detail: "Added at the end of the book",
-                                       accessory: .chevron, highlighted: false,
-                                       action: {
-                                           _ = ScrapbookMaker.addPage(to: book, after: pages, context: context)
-                                           target = pages.count
-                                       }) {
+                                       accessory: .check(target == pages.count), highlighted: target == pages.count,
+                                       action: { target = pages.count }) {
                             Image(systemName: "plus").font(.title3.weight(.semibold))
                                 .foregroundStyle(ScrapColors.ink)
                                 .frame(width: 70, height: 66)
@@ -483,8 +492,13 @@ struct MovePickPageView: View {
                     .padding(.horizontal, 20)
                     .padding(.bottom, 24)
                 }
-                ScrapBottomButton(title: target.map { "Go to page \($0 + 1)" } ?? "Pick a page", enabled: target != nil) {
-                    picking = true
+                ScrapBottomButton(title: target.map { $0 == pages.count ? "Go to new page" : "Go to page \($0 + 1)" } ?? "Pick a page",
+                                  enabled: target != nil) {
+                    if target == pages.count {
+                        _ = ScrapbookMaker.addPage(to: book, after: pages, context: context)
+                    }
+                    // Next tick, so the new page is in the list when the next screen looks it up.
+                    DispatchQueue.main.async { picking = true }
                 }
             }
         }

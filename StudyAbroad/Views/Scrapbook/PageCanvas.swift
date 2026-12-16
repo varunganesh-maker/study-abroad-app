@@ -39,7 +39,11 @@ struct PageCanvas: View {
     var body: some View {
         GeometryReader { proxy in
             let scale = min(proxy.size.width / Self.size.width, proxy.size.height / Self.size.height)
-            canvas
+            // A page deleted a moment ago can still be on screen behind a sheet: draw blank paper
+            // rather than read a model that's gone.
+            Group {
+                if page.isDeleted || page.modelContext == nil { KraftPaper() } else { canvas }
+            }
                 .frame(width: Self.size.width, height: Self.size.height)
                 .scaleEffect(scale, anchor: .topLeading)
                 .frame(width: Self.size.width * scale, height: Self.size.height * scale, alignment: .topLeading)

@@ -231,7 +231,13 @@ enum ScrapbookMaker {
         let result = ScrapbookEditor.relayout(page.slots, count: PageLayout.slotCount(layout, custom: frames))
         page.layout = layout
         page.customFrames = frames
+        // Notes on the photos pushed off wait with them in the tray.
+        var notes = book.trayNotes
+        for slot in page.slots where result.overflow.contains(slot.key) && !slot.note.isEmpty {
+            notes[slot.key] = slot.note
+        }
         page.slots = result.slots
+        book.trayNotes = notes
         book.pickedKeys = book.pickedKeys + result.overflow
         try? context.save()
     }

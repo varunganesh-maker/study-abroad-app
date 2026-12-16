@@ -89,11 +89,11 @@ struct AddNoteView: View {
                 } else if let pick = suggestions.first(where: { $0.id == chosenSuggestion }) {
                     ScrapBottomButton(title: "Use my note", arrow: false) { save(pick.text, target: target) }
                 } else {
-                    ScrapBottomButton(title: suggestions.isEmpty ? "Write a note" : "Pick a note or write new") {
-                        if suggestions.isEmpty {
-                            text = currentNote(target)
-                            writing = true
-                        }
+                    // With suggestions, picking one turns this into "Use my note"; tapping it as is
+                    // starts writing a new one (it never does nothing).
+                    ScrapBottomButton(title: suggestions.isEmpty ? "Write a note" : "Write new instead") {
+                        text = currentNote(target)
+                        writing = true
                     }
                 }
             }
@@ -106,6 +106,17 @@ struct AddNoteView: View {
             attach = slot != nil || (hasPhotos && page.note.isEmpty)
             chosenSlot = slot
         }
+        // Switching photo or "On the page" while writing loads that note, so one note's text is
+        // never saved onto another.
+        .onChange(of: attach) { _, _ in reloadIfWriting() }
+        .onChange(of: chosenSlot) { _, _ in reloadIfWriting() }
+    }
+
+    private func reloadIfWriting() {
+        guard writing else { return }
+        let byKey = ScrapbookMemories.byKey(store)
+        let firstFilled = page.slots.firstIndex { byKey[$0.key] != nil }
+        text = currentNote(attach ? (chosenSlot ?? firstFilled) : nil)
     }
 
     // MARK: Pieces

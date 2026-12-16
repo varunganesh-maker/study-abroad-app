@@ -232,6 +232,20 @@ struct ScrapbookTests {
         #expect(ScrapbookEditor.unplaced(picked: book.pickedKeys, pages: [page.slots]) == ["b", "c", "d"])
     }
 
+    @Test func notesOnPhotosPushedToTheTrayWaitWithThem() throws {
+        let context = try freshContext()
+        let book = ScrapbookMaker.create(title: "N", period: nil, picked: ["a", "b"], layout: .sideBySide, autofill: true, into: context)
+        let page = try #require(try pages(context).first)
+        var slots = page.slots
+        slots[1].note = "Sunset at the pier"
+        page.slots = slots
+        ScrapbookMaker.setLayout(.oneBig, on: page, in: book, context: context)
+        #expect(page.keys == ["a"])
+        #expect(book.trayNotes == ["b": "Sunset at the pier"])
+        book.trayNotes = [:]
+        #expect(book.trayNotesJSON == "")
+    }
+
     @Test func deletingAPageRenumbersAndDeletingABookTakesItsPages() throws {
         let context = try freshContext()
         let book = ScrapbookMaker.create(title: "F", period: nil, picked: ["a", "b", "c"], layout: .oneBig, autofill: true, into: context)
