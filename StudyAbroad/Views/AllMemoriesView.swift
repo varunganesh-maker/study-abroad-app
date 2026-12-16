@@ -108,6 +108,7 @@ struct AllMemoriesView: View {
             .padding(.bottom, 30)
         }
         .navigationTitle("All memories")
+        .journalPage()
         .navigationBarTitleDisplayMode(.large)
         .fullScreenCover(item: $playing) { request in
             MemoryViewer(title: current.name, memories: request.memories, start: request.start)

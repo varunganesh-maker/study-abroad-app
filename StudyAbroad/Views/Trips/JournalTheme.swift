@@ -117,6 +117,8 @@ struct JournalPage<Content: View>: View {
             .environment(\.journal, palette)
             .environment(\.colorScheme, palette.colorScheme)
             .modifier(JournalTabBar(palette: palette))
+            // Status bar (clock, battery) follows the page: white on navy, dark on light paper.
+            .toolbarColorScheme(palette.colorScheme, for: .navigationBar)
             .toolbar(.hidden, for: .navigationBar)
     }
 }
@@ -164,6 +166,11 @@ private struct JournalPageLook: ViewModifier {
             .environment(\.journal, palette)
             .environment(\.colorScheme, palette.colorScheme)
             .modifier(JournalTabBar(palette: palette))
+            // A solid bar in the page colour, so the title, back button and status bar take the
+            // theme's text colour (an invisible bar kept the phone's own, e.g. black on navy).
+            .toolbarBackground(palette.page, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(palette.colorScheme, for: .navigationBar)
     }
 }
 

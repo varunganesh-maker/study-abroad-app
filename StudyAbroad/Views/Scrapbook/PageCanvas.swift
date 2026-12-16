@@ -144,7 +144,7 @@ struct PageCanvas: View {
                 .font(ScrapFont.hand(page.note.count > 60 ? 17 : 22))
                 .foregroundStyle(ScrapColors.ink)
                 // One line when the photos reach the bottom of the page (Four polaroids), else two.
-                .lineLimit(frames.contains { $0.y + $0.height > 0.9 } ? 1 : 2)
+                .lineLimit(mode != .edit && frames.contains { $0.y + $0.height > 0.9 } ? 1 : 2)
                 .minimumScaleFactor(0.7)
         } else if mode == .edit {
             Text("Tap to write a note on the page")

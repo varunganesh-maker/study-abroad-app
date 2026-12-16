@@ -604,7 +604,7 @@ struct AddMediaSheet: View {
         ScrapScreen {
             if choosingDates {
                 MoreDatesStep(period: book.period, start: shown?.start ?? .now, end: shown?.end ?? .now,
-                              selectedCount: picked.count, backTitle: "Add photos", label: "Add photos · More dates",
+                              selectedCount: picked.count, backTitle: "Add photos", label: "More dates",
                               back: { choosingDates = false }) { start, end in
                     widened = TripSpan(start: start, end: end)
                     choosingDates = false
