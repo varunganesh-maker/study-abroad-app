@@ -108,6 +108,8 @@ struct AllMemoriesView: View {
             .padding(.bottom, 30)
         }
         .navigationTitle("All memories")
+        // Inline: the large title ignored the journal colours (black on navy); the small one follows them.
+        .navigationBarTitleDisplayMode(.inline)
         .journalPage()
         .navigationBarTitleDisplayMode(.large)
         .fullScreenCover(item: $playing) { request in

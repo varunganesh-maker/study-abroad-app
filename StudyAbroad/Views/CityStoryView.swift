@@ -100,6 +100,8 @@ struct CityStoryView: View {
             .padding(.bottom, 30)
         }
         .navigationTitle(current.name)
+        // Inline: the large title ignored the journal colours (black on navy); the small one follows them.
+        .navigationBarTitleDisplayMode(.inline)
         .journalPage() // the same page as Trips, Scrapbook, For you and Ratings
         .navigationBarTitleDisplayMode(.large)
         .fullScreenCover(item: $playing) { request in
