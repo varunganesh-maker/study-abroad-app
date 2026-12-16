@@ -397,14 +397,18 @@ struct MoreDatesStep: View {
     @State var start: Date
     @State var end: Date
     let selectedCount: Int
+    var backTitle = "Media"
+    var label = "01 / 03 · Media"
     let back: () -> Void
     let show: (Date, Date) -> Void
     @Environment(MemoryStore.self) private var store
     @Environment(\.journal) private var palette
 
-    init(period: TripSpan?, start: Date, end: Date, selectedCount: Int, back: @escaping () -> Void,
-         show: @escaping (Date, Date) -> Void) {
+    init(period: TripSpan?, start: Date, end: Date, selectedCount: Int, backTitle: String = "Media",
+         label: String = "01 / 03 · Media", back: @escaping () -> Void, show: @escaping (Date, Date) -> Void) {
         self.period = period
+        self.backTitle = backTitle
+        self.label = label
         _start = State(initialValue: start)
         _end = State(initialValue: end)
         self.selectedCount = selectedCount
@@ -422,7 +426,7 @@ struct MoreDatesStep: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    ScrapTopBar(back: "Media", label: "01 / 03 · Media", onBack: back)
+                    ScrapTopBar(back: backTitle, label: label, onBack: back)
                     ScrapHeading(title: "More dates", subtitle: "Look beyond your dates without losing your picks.")
                     DateRow(title: "From", date: $start, step: -1)
                     DateRow(title: "Through", date: $end, step: 1, minimum: start)
@@ -446,7 +450,9 @@ struct MoreDatesStep: View {
                             .padding(.top, 8)
                         }
                     }
-                    ScrapHint(text: "Your \(selectedCount) selected item\(selectedCount == 1 ? "" : "s") stay selected.")
+                    if selectedCount > 0 {
+                        ScrapHint(text: "Your \(selectedCount) selected item\(selectedCount == 1 ? "" : "s") stay selected.")
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)

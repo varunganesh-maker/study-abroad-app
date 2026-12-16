@@ -13,7 +13,7 @@ struct ScrapbookViewer: View {
     enum Route: Hashable {
         case editPage(UUID)
         case fill(UUID, slot: Int?)
-        case addNote(UUID, slot: Int?)
+        case addNote(UUID, slot: Int?, onPage: Bool = false)
         case overview
     }
 
@@ -44,7 +44,7 @@ struct ScrapbookViewer: View {
             ViewerContent(book: book, back: back, pages: pages, memories: byKey, spread: $spread, index: $index,
                           caption: { store.caption(for: $0) },
                           tapSlot: { page, slot in tap(page: page, slot: slot, byKey: byKey) },
-                          tapNote: { route = .addNote($0.id, slot: nil) },
+                          tapNote: { route = .addNote($0.id, slot: nil, onPage: true) },
                           tapTitle: { newTitle = $0.title; renaming = $0 },
                           star: { $0.isStarred.toggle(); try? context.save() },
                           edit: { act(.edit, pages: pages) },
@@ -141,10 +141,10 @@ struct ScrapbookViewer: View {
                 FillPageView(book: book, startPage: page, startSlot: slot, creating: startFilling && slot == nil,
                              jump: { setIndex($0) })
             }
-        case .addNote(let id, let slot):
+        case .addNote(let id, let slot, let onPage):
             if let page = pages.first(where: { $0.id == id }) {
                 AddNoteView(book: book, page: page, pageNumber: (pages.firstIndex(where: { $0.id == id }) ?? 0) + 1,
-                            slot: slot, backTitle: "Viewer")
+                            slot: slot, backTitle: "Viewer", startOnPage: onPage)
             }
         case .overview:
             PageOverviewView(book: book, currentID: pages.indices.contains(index) ? pages[index].id : nil,
@@ -444,33 +444,38 @@ struct FillPageView: View {
                                 stepButton("chevron.right", enabled: index < pages.count - 1) { pageIndex = index + 1; chosenSlot = nil }
                             }
                         }
-                        HStack {
-                            JournalLabel("Selected media  ·  \(tray.count) ready")
-                            Spacer()
-                            Button("+ More") { addingMore = true }
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(JournalSettings.palette(themeRaw).label)
-                        }
-                        if tray.isEmpty {
-                            ScrapHint(text: "Everything you picked is on a page. Tap + More to add photos or videos.")
-                        } else {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
-                                    ForEach(tray) { memory in
-                                        Button { place(memory, pages: pages, index: index) } label: {
-                                            AssetThumbnail(memory: memory, width: 92, height: 80)
-                                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                                        }
-                                        .buttonStyle(.plain)
-                                        .accessibilityLabel("Place \(memory.kindName)")
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
+                }
+                // The tray stays in view above the button (it was hidden until you scrolled).
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        JournalLabel("Selected media  ·  \(tray.count) ready")
+                        Spacer()
+                        Button("+ More") { addingMore = true }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(JournalSettings.palette(themeRaw).label)
+                    }
+                    if tray.isEmpty {
+                        ScrapHint(text: "Everything you picked is on a page. Tap + More to add photos or videos.")
+                    } else {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(tray) { memory in
+                                    Button { place(memory, pages: pages, index: index) } label: {
+                                        AssetThumbnail(memory: memory, width: 92, height: 80)
+                                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                                     }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Place \(memory.kindName)")
                                 }
                             }
                         }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 24)
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
                 ScrapBottomButton(title: "Open scrapbook") {
                     jump(index)
                     dismiss()
@@ -552,7 +557,7 @@ struct PageOverviewView: View {
                         ScrapHeading(title: "Page overview", subtitle: "Tap to jump. Hold the handle to reorder.")
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                             ForEach(Array(pages.enumerated()), id: \.element.id) { number, page in
-                                OverviewCard(page: page, number: number + 1, memories: byKey,
+                                OverviewCard(page: page, number: number + 1, total: pages.count, memories: byKey,
                                              isCurrent: page.id == currentID)
                                     .onTapGesture {
                                         jump(number)
@@ -623,6 +628,7 @@ struct PageOverviewView: View {
 private struct OverviewCard: View {
     let page: ScrapbookPage
     let number: Int
+    let total: Int
     let memories: [String: PhotoMemory]
     let isCurrent: Bool
     @Environment(\.journal) private var palette
@@ -632,9 +638,10 @@ private struct OverviewCard: View {
             HStack(alignment: .top, spacing: 6) {
                 VStack(spacing: 4) {
                     // The page itself, small: its layout, photos and note.
-                    PageCanvas(page: page, number: number, total: number, memories: memories,
+                    PageCanvas(page: page, number: number, total: total, memories: memories,
                                caption: { _ in "" }, mode: .thumbnail)
                         .frame(height: 110)
+                        .allowsHitTesting(false) // a tap anywhere on the card jumps to the page
                         .frame(maxWidth: .infinity)
                     Text(String(format: "%02d", number)).font(.caption.weight(.bold)).foregroundStyle(ScrapColors.ink)
                 }

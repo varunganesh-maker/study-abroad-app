@@ -172,6 +172,8 @@ enum Backup {
         var memoriesAdded = 0
         var captionsFilled = 0
         var visitsAdded = 0
+        var tripsAdded = 0
+        var scrapbooksAdded = 0
         /// Camera roll items in the backup that aren't on this phone's camera roll.
         var notFound = 0
 
@@ -179,6 +181,8 @@ enum Backup {
             var parts = ["Restored \(memoriesAdded) memor\(memoriesAdded == 1 ? "y" : "ies")",
                          "\(captionsFilled) caption\(captionsFilled == 1 ? "" : "s")",
                          "\(visitsAdded) place\(visitsAdded == 1 ? "" : "s")"]
+            if tripsAdded > 0 { parts.append("\(tripsAdded) trip\(tripsAdded == 1 ? "" : "s")") }
+            if scrapbooksAdded > 0 { parts.append("\(scrapbooksAdded) scrapbook\(scrapbooksAdded == 1 ? "" : "s")") }
             if notFound > 0 { parts.append("\(notFound) photo\(notFound == 1 ? "" : "s") weren't found on this phone") }
             return parts.joined(separator: ", ") + "."
         }
@@ -306,8 +310,9 @@ enum Backup {
             context.insert(item)
         }
 
-        restoreTrips(file.trips ?? [], into: context)
-        restoreScrapbooks(file.scrapbooks ?? [], into: context, localIDs: localIDs, assetExists: assetExists)
+        result.tripsAdded = restoreTrips(file.trips ?? [], into: context)
+        result.scrapbooksAdded = restoreScrapbooks(file.scrapbooks ?? [], into: context, localIDs: localIDs,
+                                                   assetExists: assetExists)
         try? context.save()
         return result
     }
@@ -351,9 +356,12 @@ enum Backup {
     }
 
     /// Adds trips that aren't on the phone yet (matched by id); trips already here are left alone.
-    private static func restoreTrips(_ records: [BackupFile.TripRecord], into context: ModelContext) {
+    @discardableResult
+    private static func restoreTrips(_ records: [BackupFile.TripRecord], into context: ModelContext) -> Int {
         let existing = Set(((try? context.fetch(FetchDescriptor<Trip>())) ?? []).map(\.id))
+        var added = 0
         for record in records where !existing.contains(record.id) {
+            added += 1
             let trip = Trip(name: record.name, startDate: record.startDate, endDate: record.endDate)
             trip.id = record.id
             trip.coverAssetID = record.coverAssetID
@@ -398,6 +406,7 @@ enum Backup {
                 context.insert(TripDayNote(tripID: trip.id, dayKey: day, text: text))
             }
         }
+        return added
     }
 
     // MARK: Scrapbooks
@@ -424,10 +433,12 @@ enum Backup {
     /// so everything is checked: keys must be on this phone (under their old id or this phone's id),
     /// layouts must be known, custom slots are kept on the page, and a bad trip id is dropped.
     private static func restoreScrapbooks(_ records: [BackupFile.ScrapbookRecord], into context: ModelContext,
-                                          localIDs: [String: String], assetExists: (String) -> Bool) {
+                                          localIDs: [String: String], assetExists: (String) -> Bool) -> Int {
         let existing = Set(((try? context.fetch(FetchDescriptor<Scrapbook>())) ?? []).map(\.id))
         func key(_ raw: String) -> String { restoredKeys([raw], localIDs: localIDs, assetExists: assetExists).first ?? "" }
+        var added = 0
         for record in records where !existing.contains(record.id) {
+            added += 1
             let book = Scrapbook(title: record.title,
                                  period: record.hasPeriod ? TripSpan(start: record.startDate, end: record.endDate) : nil)
             book.id = record.id
@@ -452,6 +463,7 @@ enum Backup {
                 context.insert(item)
             }
         }
+        return added
     }
 
     /// Photos keys that are safe and on this phone, in order, mapped to this phone's ids. Note keys

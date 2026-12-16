@@ -155,7 +155,20 @@ struct ScrapBottomButton: View {
         }
         .buttonStyle(JournalPrimaryButtonStyle())
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.5)
+        // Disabled: the card colours (readable in both themes), not a faded gold.
+        .overlay {
+            if !enabled {
+                HStack(spacing: 8) {
+                    Text(title)
+                    if arrow { Image(systemName: "arrow.right").font(.subheadline.weight(.semibold)) }
+                }
+                .font(.headline)
+                .foregroundStyle(palette.secondary)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(palette.inner, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .allowsHitTesting(false)
+            }
+        }
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 8)
@@ -271,5 +284,17 @@ struct ScrapScreen<Content: View>: View {
     var body: some View {
         JournalPage { content() }
             .toolbar(hidesTabBar ? .hidden : .automatic, for: .tabBar)
+    }
+}
+
+/// Chips side by side when they fit, else stacked (long chips were getting cut off).
+struct ChipRow<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { content() }
+            VStack(alignment: .leading, spacing: 8) { content() }
+        }
     }
 }

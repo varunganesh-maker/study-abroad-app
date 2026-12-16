@@ -9,7 +9,7 @@ struct EditPageView: View {
     @Bindable var page: ScrapbookPage
     let jump: (Int) -> Void
 
-    enum Route: Hashable { case layout, note }
+    enum Route: Hashable { case layout, note, pageNote }
 
     @Environment(MemoryStore.self) private var store
     @Environment(\.modelContext) private var context
@@ -56,7 +56,7 @@ struct EditPageView: View {
                                            ScrapbookEditor.swap(.init(page: index, slot: from), .init(page: index, slot: to), in: &$0)
                                        }
                                    },
-                                   onTapNote: { route = .note },
+                                   onTapNote: { route = .pageNote },
                                    onTapTitle: { newTitle = page.title; renaming = true })
                         ScrapOptionRow(title: "Change layout",
                                        detail: "\(page.layout.name)  ·  Preset or custom",
@@ -91,6 +91,8 @@ struct EditPageView: View {
             switch route {
             case .layout: ChangeLayoutView(book: book, page: page, number: number)
             case .note: AddNoteView(book: book, page: page, pageNumber: number, slot: nil, backTitle: "Edit page")
+            case .pageNote: AddNoteView(book: book, page: page, pageNumber: number, slot: nil, backTitle: "Edit page",
+                                        startOnPage: true)
             }
         }
         .sheet(item: $adding) { request in
@@ -157,9 +159,9 @@ struct ChangeLayoutView: View {
         let keeps = page.note.isEmpty ? "Your existing photos stay on this page." : "Your existing photos and note stay on this page."
         if photos > fits {
             let extra = photos - fits
-            return "\(extra) photo\(extra == 1 ? "" : "s") won't fit and will wait in the book's tray, notes and all (Fill a page)."
+            return "\(extra) item\(extra == 1 ? "" : "s") won't fit and will wait in the book's tray, notes and all (Fill a page)."
         }
-        return keeps
+        return keeps.replacingOccurrences(of: "photos", with: "photos and videos")
     }
 
     var body: some View {
@@ -170,11 +172,12 @@ struct ChangeLayoutView: View {
                         ScrapTopBar(back: "Edit page", label: String(format: "Page %02d · Layout", number))
                         ScrapHeading(title: "Change page layout", subtitle: "Change this page without changing the rest.")
                         LayoutChoices(selected: selected, custom: custom, choose: { selected = $0 }, makeYourOwn: { makingOwn = true })
-                        ScrapHint(text: hint)
                     }
                     .padding(.horizontal, 20)
                     .padding(.bottom, 24)
                 }
+                // Right above the button, so the tray warning is seen before applying.
+                ScrapHint(text: hint).padding(.horizontal, 20).padding(.top, 8)
                 ScrapBottomButton(title: "Apply to this page", arrow: false) {
                     ScrapbookMaker.setLayout(selected, customFrames: custom, on: page, in: book, context: context)
                     dismiss()
@@ -403,7 +406,7 @@ struct ReplacePhotoView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         ScrapTopBar(back: "Edit photo", label: "Replace · Camera roll")
                         ScrapHeading(title: "Replace photo", subtitle: "Pick one item. It'll stay in the same spot.")
-                        HStack(spacing: 8) {
+                        ChipRow {
                             ScrapChip(title: shown.map { TripText.dates($0) } ?? "All dates")
                             if book.period != nil {
                                 ScrapChip(title: "+ Add from before/after these dates") { choosingDates = true }
@@ -601,7 +604,8 @@ struct AddMediaSheet: View {
         ScrapScreen {
             if choosingDates {
                 MoreDatesStep(period: book.period, start: shown?.start ?? .now, end: shown?.end ?? .now,
-                              selectedCount: picked.count, back: { choosingDates = false }) { start, end in
+                              selectedCount: picked.count, backTitle: "Add photos", label: "Add photos · More dates",
+                              back: { choosingDates = false }) { start, end in
                     widened = TripSpan(start: start, end: end)
                     choosingDates = false
                 }
@@ -611,11 +615,14 @@ struct AddMediaSheet: View {
                         VStack(alignment: .leading, spacing: 14) {
                             ScrapTopBar(back: "Cancel", label: "Add photos")
                             ScrapHeading(title: "Add photos", subtitle: "Empty spots fill first; extra photos get new pages.")
-                            HStack(spacing: 8) {
+                            ChipRow {
                                 ScrapChip(title: shown.map { TripText.dates($0) } ?? "All dates")
                                 if book.period != nil {
                                     ScrapChip(title: "+ Add from before/after these dates") { choosingDates = true }
                                 }
+                            }
+                            if items.isEmpty {
+                                ScrapHint(text: "Nothing new to add from these dates. Try + Add from before/after these dates.")
                             }
                             MediaGrid(items: items, picked: $picked)
                         }

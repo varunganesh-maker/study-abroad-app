@@ -11,6 +11,8 @@ struct AddNoteView: View {
     /// The photo it starts attached to (nil = pick; starts "On the page" when the page has no photos).
     let slot: Int?
     let backTitle: String
+    /// Opened by tapping the page's own note: start on "On the page".
+    var startOnPage = false
 
     @Environment(MemoryStore.self) private var store
     @Environment(\.modelContext) private var context
@@ -89,9 +91,9 @@ struct AddNoteView: View {
                 } else if let pick = suggestions.first(where: { $0.id == chosenSuggestion }) {
                     ScrapBottomButton(title: "Use my note", arrow: false) { save(pick.text, target: target) }
                 } else {
-                    // With suggestions, picking one turns this into "Use my note"; tapping it as is
-                    // starts writing a new one (it never does nothing).
-                    ScrapBottomButton(title: suggestions.isEmpty ? "Write a note" : "Write new instead") {
+                    // With suggestions, picking one turns this into "Use my note" ("Write new" is above).
+                    ScrapBottomButton(title: suggestions.isEmpty ? "Write a note" : "Pick a note above",
+                                      enabled: suggestions.isEmpty) {
                         text = currentNote(target)
                         writing = true
                     }
@@ -103,7 +105,7 @@ struct AddNoteView: View {
             started = true
             let hasPhotos = page.slots.contains { byKey[$0.key] != nil }
             // Opened on a page that already has a page note (and no photo picked): edit that note.
-            attach = slot != nil || (hasPhotos && page.note.isEmpty)
+            attach = !startOnPage && (slot != nil || (hasPhotos && page.note.isEmpty))
             chosenSlot = slot
         }
         // Switching photo or "On the page" while writing loads that note, so one note's text is
@@ -255,8 +257,8 @@ private struct SuggestionCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KraftPaper())
         .clipShape(RoundedRectangle(cornerRadius: 4))
-        .overlay(alignment: .topTrailing) { GridTape(width: 70, height: 18, angle: 4).offset(x: -60, y: -6) }
         .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(selected ? Color(hex: 0xEFC986) : .clear, lineWidth: 3))
+        .overlay(alignment: .topTrailing) { GridTape(width: 70, height: 18, angle: 4).offset(x: -60, y: -6) }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }

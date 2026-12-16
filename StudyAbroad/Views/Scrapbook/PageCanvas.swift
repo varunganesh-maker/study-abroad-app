@@ -143,7 +143,8 @@ struct PageCanvas: View {
             Text(page.note)
                 .font(ScrapFont.hand(page.note.count > 60 ? 17 : 22))
                 .foregroundStyle(ScrapColors.ink)
-                .lineLimit(2)
+                // One line when the photos reach the bottom of the page (Four polaroids), else two.
+                .lineLimit(frames.contains { $0.y + $0.height > 0.9 } ? 1 : 2)
                 .minimumScaleFactor(0.7)
         } else if mode == .edit {
             Text("Tap to write a note on the page")
@@ -156,8 +157,9 @@ struct PageCanvas: View {
 
     /// "Photo + note": the page note on a taped sticky note beside the photo.
     private var stickyNote: some View {
-        let rect = CGRect(x: photoArea.minX + photoArea.width * 0.56, y: photoArea.minY + photoArea.height * 0.5,
-                          width: photoArea.width * 0.44, height: photoArea.height * 0.46)
+        // Below and right of the photo, so it never covers the photo's caption.
+        let rect = CGRect(x: photoArea.minX + photoArea.width * 0.5, y: photoArea.minY + photoArea.height * 0.72,
+                          width: photoArea.width * 0.48, height: photoArea.height * 0.3)
         return ZStack(alignment: .topLeading) {
             ScrapColors.sticky
             Group {
