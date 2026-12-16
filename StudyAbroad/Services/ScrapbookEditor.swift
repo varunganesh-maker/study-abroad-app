@@ -228,12 +228,13 @@ enum ScrapbookMaker {
     static func setLayout(_ layout: PageLayout, customFrames: [SlotFrame] = [], on page: ScrapbookPage,
                           in book: Scrapbook, context: ModelContext) {
         let frames = layout == .custom ? customFrames : []
-        let result = ScrapbookEditor.relayout(page.slots, count: PageLayout.slotCount(layout, custom: frames))
+        let old = page.slots // read before the layout changes (slots are cut to the layout's size)
+        let result = ScrapbookEditor.relayout(old, count: PageLayout.slotCount(layout, custom: frames))
         page.layout = layout
         page.customFrames = frames
         // Notes on the photos pushed off wait with them in the tray.
         var notes = book.trayNotes
-        for slot in page.slots where result.overflow.contains(slot.key) && !slot.note.isEmpty {
+        for slot in old where result.overflow.contains(slot.key) && !slot.note.isEmpty {
             notes[slot.key] = slot.note
         }
         page.slots = result.slots
