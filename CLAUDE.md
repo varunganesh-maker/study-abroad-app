@@ -79,6 +79,8 @@ StudyAbroad/
     VisitReviewView         "You've been here" sheet: 0-10 rating slider, recap, Save / Not a visit
     CaptureView             "New moment" (＋ on the map): Note (text + voice) / Photo / Video / Upload
     CaptionEditorView       caption any memory, any length (••• or "Add a caption" in the viewer)
+    DateAndPlaceEditorView  "Set date & place" (••• in the viewer): fix when/where any photo, video or note
+                            happened (camcorder clips). Saved on MemoryEntry (takenAt + placeSetByHand), never in Photos
     SettingsView            auto-add setting, removed memories, backup save/restore (slider button on the map)
     ForYouView              "For you" tab: city search, taste card, Worth the detour, 5 sections, want-to-go
     RatingsView             "Your ratings" tab: visits waiting for a rating (inbox), rated places, ＋ = "I was here"
@@ -90,7 +92,9 @@ StudyAbroad/
                             trip page): ScrapbooksView, NewScrapbookFlow (start, pick media, more dates, base
                             template, make your own, fill), ScrapbookViewer (page curl, 1/2 pages, Fill a page,
                             Page overview), PageCanvas (draws a kraft page), EditPageView (change layout, edit
-                            photo: move/swap/replace/remove), AddNoteView (matched notes, write a note), ScrapbookTheme
+                            photo: move/swap/replace/remove), AddNoteView (matched notes, write a note), ScrapbookTheme,
+                            PageExtras (things stuck on a page, `ScrapbookPage.extrasJSON`: map snippet, Spotify song
+                            via oEmbed + embed player, stickers (`StickerCatalog`), ticket stubs (`StubStyle`))
     CameraPicker, LocationPickerView, PermissionView, AssetThumbnail (also draws note cards)
 StudyAbroadTests/           unit tests (Swift Testing), no photos needed; CI runs these
 StudyAbroadUITests/         UI tests (XCTest) driving the app; need photos in the simulator

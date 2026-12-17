@@ -41,6 +41,8 @@ final class MemoryStore {
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     /// The last camera roll scan, so adding a note doesn't need a full re-scan.
     @ObservationIgnored private var scanned: [PhotoMemory] = []
+    /// Every memory on the map as Photos has it, before your hand-set dates and places (by id).
+    private var originals: [String: PhotoMemory] = [:]
     @ObservationIgnored private var hasScanned = false
 
     init(container: ModelContainer) {
@@ -87,7 +89,8 @@ final class MemoryStore {
             let shown = library.visible(scanned: scanned)
             let extra = await PhotoLibraryScanner.fetchMemories(placedAt: shown.missing)
             if Task.isCancelled { return }
-            let memories = shown.memories + extra
+            originals = Dictionary((shown.memories + extra).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let memories = library.applyingOverrides(shown.memories + extra)
             totalGeotagged = memories.count
             recentlyAdded = Self.recent(keys: library.recentlyAddedKeys(since: .now.addingTimeInterval(-7 * 86_400)),
                                         in: memories)
@@ -128,6 +131,29 @@ final class MemoryStore {
     func setCaption(_ text: String, for id: String) {
         library.setCaption(text, for: id)
         captions[id] = library.entry(for: id)?.caption
+    }
+
+    // MARK: Date and place by hand
+
+    /// Saves a date + place you chose for a memory (never changes Photos) and redraws the map.
+    func setDateAndPlace(for id: String, date: Date, coordinate: CLLocationCoordinate2D) {
+        library.setDateAndPlace(for: id, date: date, coordinate: coordinate)
+        justSaved = id
+        afterChange(rescan: false)
+    }
+
+    /// Back to the date and place Photos has.
+    func resetDateAndPlace(for id: String) {
+        library.resetDateAndPlace(for: id)
+        afterChange(rescan: false)
+    }
+
+    func hasHandSetDateOrPlace(_ id: String) -> Bool { library.hasHandSetDateOrPlace(id) }
+
+    /// The memory as it is now: the viewer was opened with a copy, so a date changed since then shows.
+    func current(_ memory: PhotoMemory) -> PhotoMemory {
+        guard let entry = library.entry(for: memory.id) else { return memory }
+        return entry.isNote ? (entry.noteMemory ?? memory) : entry.applyingOverrides(to: originals[memory.id] ?? memory)
     }
 
     // MARK: Adding memories

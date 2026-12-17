@@ -35,8 +35,11 @@ final class MemoryEntry {
     /// Where it goes on the map, when Photos doesn't know (notes, or a picked photo with no GPS).
     var latitude: Double?
     var longitude: Double?
-    /// When it happened, for notes (camera roll items use the date from Photos).
+    /// When it happened. Notes always have it. For a camera roll item it is only set when you
+    /// changed the date by hand ("Set date & place", e.g. a camcorder clip); otherwise Photos' date is used.
     var takenAt: Date?
+    /// You moved this photo/video by hand, so `coordinate` wins over the location Photos has.
+    var placeSetByHand: Bool = false
     var addedAt: Date = Date.now
     /// Voice notes: length in seconds.
     var duration: Double = 0
@@ -75,6 +78,15 @@ final class MemoryEntry {
     var noteMemory: PhotoMemory? {
         guard isNote, !isHidden, let coordinate else { return nil }
         return PhotoMemory(id: key, coordinate: coordinate, takenAt: takenAt ?? addedAt, kind: kind, duration: duration)
+    }
+
+    /// A camera roll item as the map should show it: your hand-set date and place win over Photos'.
+    /// Photos itself is never changed.
+    func applyingOverrides(to memory: PhotoMemory) -> PhotoMemory {
+        guard !isNote, takenAt != nil || placeSetByHand else { return memory }
+        let place = placeSetByHand ? (coordinate ?? memory.coordinate) : memory.coordinate
+        return PhotoMemory(id: memory.id, coordinate: place, takenAt: takenAt ?? memory.takenAt, kind: memory.kind,
+                           duration: memory.duration, pixelWidth: memory.pixelWidth, pixelHeight: memory.pixelHeight)
     }
 
     static func newNoteKey() -> String { "note-\(UUID().uuidString)" }

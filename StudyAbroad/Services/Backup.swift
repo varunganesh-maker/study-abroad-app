@@ -29,6 +29,8 @@ struct BackupFile: Codable, Equatable {
         var cloudID: String?
         /// Voice notes: the recording itself.
         var audio: Data?
+        /// A photo/video you moved by hand ("Set date & place"). Missing in older backups.
+        var placeSetByHand: Bool?
     }
 
     struct Place: Codable, Equatable {
@@ -119,6 +121,8 @@ struct BackupFile: Codable, Equatable {
             var slots: [PageSlot]
             var note: String
             var isStarred: Bool
+            /// Map snippets and songs on the page (added Dec 17 2026; missing in older backups).
+            var extras: [PageExtra]?
         }
 
         var id: UUID
@@ -199,7 +203,8 @@ enum Backup {
                 isHidden: entry.isHidden, latitude: entry.latitude, longitude: entry.longitude,
                 takenAt: entry.takenAt, addedAt: entry.addedAt, duration: entry.duration,
                 cloudID: entry.isNote ? nil : cloudIDs[entry.key],
-                audio: entry.kind == .voice ? try? Data(contentsOf: VoiceNoteFiles.url(key: entry.key)) : nil
+                audio: entry.kind == .voice ? try? Data(contentsOf: VoiceNoteFiles.url(key: entry.key)) : nil,
+                placeSetByHand: entry.placeSetByHand ? true : nil
             )
         }
         file.visits = visits.map { visit in
@@ -259,6 +264,15 @@ enum Backup {
                     existing.caption = memory.caption
                     result.captionsFilled += 1
                 }
+                // A date/place you set by hand comes back too, unless this phone already has its own.
+                if !existing.isNote && existing.takenAt == nil && !existing.placeSetByHand {
+                    if let takenAt = memory.takenAt { existing.takenAt = takenAt }
+                    if memory.placeSetByHand == true, let lat = memory.latitude, let lon = memory.longitude {
+                        existing.latitude = lat
+                        existing.longitude = lon
+                        existing.placeSetByHand = true
+                    }
+                }
                 continue
             }
             let entry = MemoryEntry(key: key, kind: PhotoMemory.Kind(rawValue: memory.kind) ?? .photo,
@@ -268,6 +282,7 @@ enum Backup {
             entry.latitude = memory.latitude
             entry.longitude = memory.longitude
             entry.takenAt = memory.takenAt
+            entry.placeSetByHand = !isNote && memory.placeSetByHand == true
             entry.addedAt = memory.addedAt
             entry.duration = memory.duration
             if entry.kind == .voice, let audio = memory.audio { try? audio.write(to: VoiceNoteFiles.url(key: key)) }
@@ -423,7 +438,8 @@ enum Backup {
                 picked: book.pickedKeys,
                 pages: pages.filter { $0.scrapbookID == book.id }.sorted { $0.order < $1.order }.map {
                     .init(id: $0.id, order: $0.order, title: $0.title, layout: $0.layoutRaw, customFrames: $0.customFrames,
-                          slots: $0.slots, note: $0.note, isStarred: $0.isStarred)
+                          slots: $0.slots, note: $0.note, isStarred: $0.isStarred,
+                          extras: $0.extras.isEmpty ? nil : $0.extras)
                 }
             )
         }
@@ -460,6 +476,8 @@ enum Backup {
                 item.title = String(page.title.prefix(500))
                 item.note = String(page.note.prefix(10_000))
                 item.isStarred = page.isStarred
+                // Through the same checks as a page's own JSON (links, sizes, at most a few).
+                item.extras = PageExtra.decode(PageExtra.encode(page.extras ?? []))
                 context.insert(item)
             }
         }

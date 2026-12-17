@@ -1,3 +1,4 @@
+import CoreLocation
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -19,6 +20,8 @@ struct PageCanvas: View {
     }
 
     static let size = CGSize(width: 340, height: 440)
+    /// The page's own coordinates (design size, before scaling), for dragging things on it.
+    static let space = "scrapPage"
 
     let page: ScrapbookPage
     let number: Int
@@ -33,6 +36,10 @@ struct PageCanvas: View {
     var onTapNote: () -> Void = {}
     var onTapTitle: () -> Void = {}
     var onStar: (() -> Void)?
+    /// A map or song on the page was tapped (view: play the song; edit: options).
+    var onTapExtra: (PageExtra) -> Void = { _ in }
+    /// Edit page: a map or song was dragged to a new spot.
+    var onMoveExtra: (PageExtra) -> Void = { _ in }
 
     private let photoArea = CGRect(x: 18, y: 78, width: 304, height: 290)
 
@@ -66,7 +73,13 @@ struct PageCanvas: View {
             }
             if page.layout == .photoNote { stickyNote }
             footer
+            ForEach(page.extras) { extra in
+                ExtraOnPage(extra: extra, points: page.keys.compactMap { memories[$0]?.coordinate },
+                            editing: mode == .edit, interactive: interactive && !isPickSpot,
+                            onTap: { onTapExtra(extra) }, onMove: onMoveExtra)
+            }
         }
+        .coordinateSpace(.named(Self.space))
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
     }
@@ -227,6 +240,51 @@ struct PageCanvas: View {
         case .fill, .edit, .view: "Add to this slot"
         case .thumbnail: ""
         }
+    }
+}
+
+/// A map or song stuck on the page. In Edit page it can be dragged anywhere on the paper.
+private struct ExtraOnPage: View {
+    let extra: PageExtra
+    let points: [CLLocationCoordinate2D]
+    let editing: Bool
+    let interactive: Bool
+    let onTap: () -> Void
+    let onMove: (PageExtra) -> Void
+    @State private var drag: CGSize = .zero
+
+    private var handleShift: CGSize {
+        let base = PageExtraView.baseSize(extra.kind)
+        return CGSize(width: base.width * (1 - extra.scale) / 2, height: base.height * (1 - extra.scale) / 2)
+    }
+
+    var body: some View {
+        let size = PageCanvas.size
+        PageExtraView(extra: extra, points: points, place: extra.kind == .map ? extra.title : "")
+            .overlay(alignment: .topLeading) {
+                if editing {
+                    Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(ScrapColors.ink)
+                        .frame(width: 22, height: 22)
+                        .background(Color(hex: 0xEFC986), in: Circle())
+                        // Follows the corner when the thing is made bigger or smaller.
+                        .offset(x: -8 + handleShift.width, y: -8 + handleShift.height)
+                        .accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { if interactive { onTap() } }
+            .gesture(editing ? DragGesture(minimumDistance: 4, coordinateSpace: .named(PageCanvas.space))
+                .onChanged { drag = $0.translation }
+                .onEnded { value in
+                    var moved = extra
+                    moved.x = extra.x + value.translation.width / size.width
+                    moved.y = extra.y + value.translation.height / size.height
+                    drag = .zero
+                    onMove(moved.clamped)
+                } : nil)
+            .position(x: extra.x * size.width + drag.width, y: extra.y * size.height + drag.height)
     }
 }
 

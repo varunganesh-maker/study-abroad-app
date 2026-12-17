@@ -273,6 +273,8 @@ struct ScrapbookTests {
         var slots = first.slots
         slots[0].note = "salt in the air"
         first.slots = slots
+        first.extras = [PageExtra(kind: .map, latitude: -38.68, longitude: 143.39, title: "Apollo Bay"),
+                        PageExtra(kind: .song, link: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", title: "Drive")]
         try phone.save()
 
         let file = try BackupFile.decode(Backup.make(context: phone).encoded())
@@ -295,6 +297,8 @@ struct ScrapbookTests {
         #expect(restoredPages[0].note == "took the scenic route")
         #expect(restoredPages[0].isStarred)
         #expect(restoredPages[0].slots[0].note == "salt in the air")
+        #expect(restoredPages[0].extras.map(\.title) == ["Apollo Bay", "Drive"])
+        #expect(restoredPages[1].extras.isEmpty)
     }
 
     @Test func restoreChecksKeys() {

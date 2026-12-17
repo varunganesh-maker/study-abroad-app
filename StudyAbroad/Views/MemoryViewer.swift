@@ -11,6 +11,7 @@ struct MemoryViewer: View {
     @State private var video = VideoPlayback()
     @State private var editingCaption: PhotoMemory?
     @State private var addingNoteFor: PhotoMemory?
+    @State private var settingDateFor: PhotoMemory?
     @State private var confirmingRemove = false
     @State private var captionExpanded = false
     @Environment(\.dismiss) private var dismiss
@@ -47,6 +48,9 @@ struct MemoryViewer: View {
         .overlay(alignment: .top) { topBar }
         .overlay(alignment: .bottom) { caption }
         .environment(\.colorScheme, .dark)
+        // Like stories: no clock on top of the photo (a light sheet opened from here could
+        // leave it black on a dark photo).
+        .statusBarHidden(true)
         .onAppear { video.load(current) }
         .onChange(of: currentID) { _, _ in
             captionExpanded = false
@@ -58,6 +62,9 @@ struct MemoryViewer: View {
         }
         .sheet(item: $addingNoteFor, onDismiss: { video.load(current) }) { memory in
             CaptureView(attachedTo: memory)
+        }
+        .sheet(item: $settingDateFor) { memory in
+            DateAndPlaceEditorView(memory: memory)
         }
         .confirmationDialog(removeTitle, isPresented: $confirmingRemove, titleVisibility: .visible) {
             Button(current?.isNote == true ? "Delete note" : "Remove from app", role: .destructive) {
@@ -91,6 +98,7 @@ struct MemoryViewer: View {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark")
                         .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
                         .frame(width: 44, height: 44)
                         .background(.ultraThinMaterial, in: Circle())
                 }
@@ -138,6 +146,13 @@ struct MemoryViewer: View {
                 } label: {
                     Label("Add a note here", systemImage: "square.and.pencil")
                 }
+                Button {
+                    video.pause()
+                    settingDateFor = store.current(current)
+                } label: {
+                    Label("Set date & place", systemImage: "calendar.badge.clock")
+                }
+                .accessibilityIdentifier("setDateAndPlace")
                 Button(role: .destructive) {
                     confirmingRemove = true
                 } label: {
@@ -151,6 +166,7 @@ struct MemoryViewer: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
                 .background(.ultraThinMaterial, in: Circle())
         }
@@ -171,7 +187,7 @@ struct MemoryViewer: View {
             if !caption.isEmpty && !captionIsHeadline {
                 longCaption(caption)
             }
-            if let date = current?.takenAt {
+            if let current, let date = store.current(current).takenAt {
                 Text("\(captionIsHeadline ? "\(title) · " : "")\(date.formatted(.dateTime.day().month(.wide))) · \(date.formatted(date: .omitted, time: .shortened))")
                     .font(.subheadline)
             }
