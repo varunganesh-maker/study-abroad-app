@@ -217,7 +217,7 @@ struct StickerPickerView: View {
                     }
                     .padding(.vertical, 12)
                 }
-                .background(KraftPaper(), in: RoundedRectangle(cornerRadius: 8))
+                .background { KraftPaper().clipShape(RoundedRectangle(cornerRadius: 8)) }
             }
             .padding(16)
             .navigationTitle("Stickers")
