@@ -132,6 +132,38 @@ final class MemoryLibrary {
         save()
     }
 
+    // MARK: Date and place by hand
+
+    /// "Set date & place": for a note it simply moves it; for a photo or video (say a camcorder clip
+    /// with no GPS and the wrong date) it saves your date and place on top of what Photos says.
+    func setDateAndPlace(for key: String, date: Date, coordinate: CLLocationCoordinate2D) {
+        guard let entry = entries[key] else { return }
+        entry.takenAt = date
+        entry.coordinate = coordinate
+        if !entry.isNote { entry.placeSetByHand = true }
+        save()
+    }
+
+    /// Goes back to Photos' own date and place. A place you picked for an item Photos has no
+    /// location for is kept (it would fall off the map otherwise); it is only used in that case.
+    func resetDateAndPlace(for key: String) {
+        guard let entry = entries[key], !entry.isNote else { return }
+        entry.takenAt = nil
+        entry.placeSetByHand = false
+        save()
+    }
+
+    /// True when you changed this photo/video's date or place by hand.
+    func hasHandSetDateOrPlace(_ key: String) -> Bool {
+        guard let entry = entries[key], !entry.isNote else { return false }
+        return entry.takenAt != nil || entry.placeSetByHand
+    }
+
+    /// The memories with your hand-set dates and places applied.
+    func applyingOverrides(_ memories: [PhotoMemory]) -> [PhotoMemory] {
+        memories.map { memory in entries[memory.id]?.applyingOverrides(to: memory) ?? memory }
+    }
+
     var hiddenCount: Int { entries.values.filter(\.isHidden).count }
 
     func unhideAll() {

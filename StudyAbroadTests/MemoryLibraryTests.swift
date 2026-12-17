@@ -218,4 +218,66 @@ struct MemoryLibraryTests {
         #expect(MemoryStore.recent(keys: memories.map(\.id), in: memories).count == 12)
         #expect(MemoryStore.recent(keys: memories.map(\.id), in: memories).first?.id == "p0")
     }
+
+    // MARK: Set date & place by hand (camcorder clips)
+
+    @Test func handSetDateAndPlaceWinOverPhotos() async {
+        let library = makeLibrary()
+        let clip = video("clip")
+        await library.autoAdd([clip], rule: AutoAddRule(mode: .all))
+        let bondi = CLLocationCoordinate2D(latitude: -33.8908, longitude: 151.2743)
+        let lastWeek = noon.addingTimeInterval(-7 * 86_400)
+
+        library.setDateAndPlace(for: "clip", date: lastWeek, coordinate: bondi)
+        let shown = library.applyingOverrides([clip])
+
+        #expect(shown.first?.takenAt == lastWeek)
+        #expect(shown.first?.coordinate.latitude == bondi.latitude)
+        #expect(shown.first?.kind == .video)
+        #expect(shown.first?.duration == 30)
+        #expect(library.hasHandSetDateOrPlace("clip"))
+    }
+
+    @Test func untouchedMemoriesKeepPhotosDateAndPlace() async {
+        let library = makeLibrary()
+        let picked = photo("p")
+        // Picked with no GPS: the place it was given is only for the map, not a hand-set override.
+        library.addAsset("p", kind: .photo, source: .picker,
+                         coordinate: CLLocationCoordinate2D(latitude: 1, longitude: 2))
+
+        let shown = library.applyingOverrides([picked])
+
+        #expect(shown.first?.takenAt == noon)
+        #expect(shown.first?.coordinate.latitude == sydney.latitude)
+        #expect(!library.hasHandSetDateOrPlace("p"))
+    }
+
+    @Test func resetGoesBackToPhotos() async {
+        let library = makeLibrary()
+        let clip = video("clip")
+        await library.autoAdd([clip], rule: AutoAddRule(mode: .all))
+        library.setDateAndPlace(for: "clip", date: .distantPast,
+                                coordinate: CLLocationCoordinate2D(latitude: 1, longitude: 2))
+
+        library.resetDateAndPlace(for: "clip")
+        let shown = library.applyingOverrides([clip])
+
+        #expect(shown.first?.takenAt == noon)
+        #expect(shown.first?.coordinate.latitude == sydney.latitude)
+        #expect(!library.hasHandSetDateOrPlace("clip"))
+    }
+
+    @Test func movingANoteChangesItsOwnDateAndPlace() {
+        let library = makeLibrary()
+        let key = library.addNote(kind: .text, text: "Ferry", coordinate: sydney, takenAt: noon)
+        let manly = CLLocationCoordinate2D(latitude: -33.7969, longitude: 151.2850)
+
+        library.setDateAndPlace(for: key, date: noon.addingTimeInterval(3_600), coordinate: manly)
+        let note = library.entry(for: key)?.noteMemory
+
+        #expect(note?.takenAt == noon.addingTimeInterval(3_600))
+        #expect(note?.coordinate.latitude == manly.latitude)
+        #expect(library.entry(for: key)?.placeSetByHand == false)
+    }
 }
+

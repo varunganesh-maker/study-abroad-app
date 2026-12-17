@@ -79,6 +79,8 @@ StudyAbroad/
     VisitReviewView         "You've been here" sheet: 0-10 rating slider, recap, Save / Not a visit
     CaptureView             "New moment" (＋ on the map): Note (text + voice) / Photo / Video / Upload
     CaptionEditorView       caption any memory, any length (••• or "Add a caption" in the viewer)
+    DateAndPlaceEditorView  "Set date & place" (••• in the viewer): fix when/where any photo, video or note
+                            happened (camcorder clips). Saved on MemoryEntry (takenAt + placeSetByHand), never in Photos
     SettingsView            auto-add setting, removed memories, backup save/restore (slider button on the map)
     ForYouView              "For you" tab: city search, taste card, Worth the detour, 5 sections, want-to-go
     RatingsView             "Your ratings" tab: visits waiting for a rating (inbox), rated places, ＋ = "I was here"

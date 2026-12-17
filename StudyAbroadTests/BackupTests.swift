@@ -221,4 +221,22 @@ struct BackupTests {
         #expect(try fresh.fetch(FetchDescriptor<TripHighlight>()).first?.key == plan.id.uuidString)
         #expect(try fresh.fetch(FetchDescriptor<TripDayNote>()).map(\.text) == ["The city woke up slowly today."])
     }
+
+    @Test func handSetDateAndPlaceSurviveABackup() throws {
+        let phone = try freshContext()
+        let library = MemoryLibrary(context: phone)
+        library.addAsset("clip", kind: .video, source: .picker, coordinate: nil)
+        let bondi = CLLocationCoordinate2D(latitude: -33.8908, longitude: 151.2743)
+        library.setDateAndPlace(for: "clip", date: noon, coordinate: bondi)
+
+        let file = try BackupFile.decode(try Backup.make(context: phone).encoded())
+        let newPhone = try freshContext()
+        _ = Backup.restore(file, into: newPhone, assetExists: { _ in true })
+
+        let entry = MemoryLibrary(context: newPhone).entry(for: "clip")
+        #expect(entry?.takenAt == noon)
+        #expect(entry?.placeSetByHand == true)
+        #expect(entry?.latitude == bondi.latitude)
+    }
 }
+

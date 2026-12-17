@@ -29,6 +29,8 @@ struct BackupFile: Codable, Equatable {
         var cloudID: String?
         /// Voice notes: the recording itself.
         var audio: Data?
+        /// A photo/video you moved by hand ("Set date & place"). Missing in older backups.
+        var placeSetByHand: Bool?
     }
 
     struct Place: Codable, Equatable {
@@ -199,7 +201,8 @@ enum Backup {
                 isHidden: entry.isHidden, latitude: entry.latitude, longitude: entry.longitude,
                 takenAt: entry.takenAt, addedAt: entry.addedAt, duration: entry.duration,
                 cloudID: entry.isNote ? nil : cloudIDs[entry.key],
-                audio: entry.kind == .voice ? try? Data(contentsOf: VoiceNoteFiles.url(key: entry.key)) : nil
+                audio: entry.kind == .voice ? try? Data(contentsOf: VoiceNoteFiles.url(key: entry.key)) : nil,
+                placeSetByHand: entry.placeSetByHand ? true : nil
             )
         }
         file.visits = visits.map { visit in
@@ -259,6 +262,15 @@ enum Backup {
                     existing.caption = memory.caption
                     result.captionsFilled += 1
                 }
+                // A date/place you set by hand comes back too, unless this phone already has its own.
+                if !existing.isNote && existing.takenAt == nil && !existing.placeSetByHand {
+                    if let takenAt = memory.takenAt { existing.takenAt = takenAt }
+                    if memory.placeSetByHand == true, let lat = memory.latitude, let lon = memory.longitude {
+                        existing.latitude = lat
+                        existing.longitude = lon
+                        existing.placeSetByHand = true
+                    }
+                }
                 continue
             }
             let entry = MemoryEntry(key: key, kind: PhotoMemory.Kind(rawValue: memory.kind) ?? .photo,
@@ -268,6 +280,7 @@ enum Backup {
             entry.latitude = memory.latitude
             entry.longitude = memory.longitude
             entry.takenAt = memory.takenAt
+            entry.placeSetByHand = !isNote && memory.placeSetByHand == true
             entry.addedAt = memory.addedAt
             entry.duration = memory.duration
             if entry.kind == .voice, let audio = memory.audio { try? audio.write(to: VoiceNoteFiles.url(key: key)) }
