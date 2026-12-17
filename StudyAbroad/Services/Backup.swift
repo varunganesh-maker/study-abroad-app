@@ -121,6 +121,8 @@ struct BackupFile: Codable, Equatable {
             var slots: [PageSlot]
             var note: String
             var isStarred: Bool
+            /// Map snippets and songs on the page (added Dec 17 2026; missing in older backups).
+            var extras: [PageExtra]?
         }
 
         var id: UUID
@@ -436,7 +438,8 @@ enum Backup {
                 picked: book.pickedKeys,
                 pages: pages.filter { $0.scrapbookID == book.id }.sorted { $0.order < $1.order }.map {
                     .init(id: $0.id, order: $0.order, title: $0.title, layout: $0.layoutRaw, customFrames: $0.customFrames,
-                          slots: $0.slots, note: $0.note, isStarred: $0.isStarred)
+                          slots: $0.slots, note: $0.note, isStarred: $0.isStarred,
+                          extras: $0.extras.isEmpty ? nil : $0.extras)
                 }
             )
         }
@@ -473,6 +476,8 @@ enum Backup {
                 item.title = String(page.title.prefix(500))
                 item.note = String(page.note.prefix(10_000))
                 item.isStarred = page.isStarred
+                // Through the same checks as a page's own JSON (links, sizes, at most a few).
+                item.extras = PageExtra.decode(PageExtra.encode(page.extras ?? []))
                 context.insert(item)
             }
         }

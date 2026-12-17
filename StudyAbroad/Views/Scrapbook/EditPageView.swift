@@ -21,6 +21,9 @@ struct EditPageView: View {
     @State private var renaming = false
     @State private var newTitle = ""
     @State private var confirmingDelete = false
+    @State private var addingSong = false
+    @State private var chosenExtra: PageExtra?
+    @State private var noPlaceForMap = false
 
     struct AddRequest: Identifiable, Hashable {
         var extended: Bool
@@ -57,7 +60,9 @@ struct EditPageView: View {
                                        }
                                    },
                                    onTapNote: { route = .pageNote },
-                                   onTapTitle: { newTitle = page.title; renaming = true })
+                                   onTapTitle: { newTitle = page.title; renaming = true },
+                                   onTapExtra: { chosenExtra = $0 },
+                                   onMoveExtra: { update($0) })
                         ScrapOptionRow(title: "Change layout",
                                        detail: "\(page.layout.name)  ·  Preset or custom",
                                        action: { route = .layout }) {
@@ -69,6 +74,15 @@ struct EditPageView: View {
                             Button { route = .note } label: { Text("+ Add note").frame(maxWidth: .infinity) }
                                 .buttonStyle(JournalSecondaryButtonStyle())
                         }
+                        HStack(spacing: 10) {
+                            Button { addMap(byKey: byKey) } label: { Text("+ Map").frame(maxWidth: .infinity) }
+                                .buttonStyle(JournalSecondaryButtonStyle())
+                                .accessibilityIdentifier("addMapSnippet")
+                            Button { addingSong = true } label: { Text("+ Song").frame(maxWidth: .infinity) }
+                                .buttonStyle(JournalSecondaryButtonStyle())
+                                .accessibilityIdentifier("addSongButton")
+                        }
+                        .disabled(page.extras.count >= PageExtra.maxPerPage)
                         if book.period != nil {
                             Button("+ Add from before/after these dates") { adding = AddRequest(extended: true) }
                                 .font(.subheadline.weight(.semibold))
@@ -118,6 +132,27 @@ struct EditPageView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+        .sheet(isPresented: $addingSong) {
+            AddSongView { song in add(song) }
+        }
+        .confirmationDialog(chosenExtra?.kind == .song ? "Song" : "Map", isPresented: Binding(
+            get: { chosenExtra != nil }, set: { if !$0 { chosenExtra = nil } }), titleVisibility: .visible,
+                            presenting: chosenExtra) { extra in
+            Button("Bigger") { var e = extra; e.scale += 0.15; update(e.clamped) }
+            Button("Smaller") { var e = extra; e.scale -= 0.15; update(e.clamped) }
+            Button("Tilt the other way") { var e = extra; e.tilt = -(e.tilt == 0 ? 3 : e.tilt); update(e.clamped) }
+            Button("Remove from page", role: .destructive) {
+                page.extras = page.extras.filter { $0.id != extra.id }
+                try? context.save()
+            }
+        } message: { _ in
+            Text("Drag it to move it around the page.")
+        }
+        .alert("No place to show yet", isPresented: $noPlaceForMap) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Add a photo with a place to this page (or this book) first, and the map shows where it was.")
+        }
         .confirmationDialog("Delete this page?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete page", role: .destructive) {
                 // Leave the screen first, so nothing redraws a page that's gone.
@@ -132,6 +167,34 @@ struct EditPageView: View {
     }
 
     @AppStorage(JournalSettings.themeKey) private var themeRaw = "dark"
+
+    // MARK: Maps and songs
+
+    private func add(_ extra: PageExtra) {
+        var extras = page.extras
+        guard extras.count < PageExtra.maxPerPage else { return }
+        extras.append(extra)
+        page.extras = extras
+        try? context.save()
+    }
+
+    private func update(_ extra: PageExtra) {
+        page.extras = page.extras.map { $0.id == extra.id ? extra : $0 }
+        try? context.save()
+    }
+
+    /// A map of where this page's photos were taken (or, on a page with none yet, the book's).
+    private func addMap(byKey: [String: PhotoMemory]) {
+        let own = page.keys.compactMap { byKey[$0] }
+        let source = own.isEmpty ? book.pickedKeys.compactMap { byKey[$0] } : own
+        guard let first = source.first else {
+            noPlaceForMap = true
+            return
+        }
+        let center = MapSnippetRenderer.region(for: source.map(\.coordinate))?.center ?? first.coordinate
+        add(PageExtra(kind: .map, x: 0.78, y: 0.72, tilt: 4, latitude: center.latitude, longitude: center.longitude,
+                      title: store.city(containing: first.id)?.name ?? ""))
+    }
 }
 
 /// Figma "12 · Change page layout": pick another preset or your own, for this page only.

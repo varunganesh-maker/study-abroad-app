@@ -24,6 +24,7 @@ struct ScrapbookViewer: View {
     @State private var index = 0
     @State private var route: Route?
     @State private var playing: ViewerRequest?
+    @State private var playingSong: PageExtra?
     @State private var renaming: ScrapbookPage?
     @State private var newTitle = ""
     @State private var didStartFilling = false
@@ -47,6 +48,7 @@ struct ScrapbookViewer: View {
                           tapNote: { route = .addNote($0.id, slot: nil, onPage: true) },
                           tapTitle: { newTitle = $0.title; renaming = $0 },
                           star: { $0.isStarred.toggle(); try? context.save() },
+                          tapExtra: { if $0.kind == .song { playingSong = $0 } },
                           edit: { act(.edit, pages: pages) },
                           addNote: { act(.note, pages: pages) },
                           overview: { route = .overview })
@@ -56,6 +58,9 @@ struct ScrapbookViewer: View {
         }
         .fullScreenCover(item: $playing) { request in
             MemoryViewer(title: request.title, memories: request.memories, start: request.start)
+        }
+        .sheet(item: $playingSong) { song in
+            SongPlayerSheet(extra: song)
         }
         .alert("Page title", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("e.g. The long way round", text: $newTitle)
@@ -165,6 +170,7 @@ private struct ViewerContent: View {
     let tapNote: (ScrapbookPage) -> Void
     let tapTitle: (ScrapbookPage) -> Void
     let star: (ScrapbookPage) -> Void
+    let tapExtra: (PageExtra) -> Void
     let edit: () -> Void
     let addNote: () -> Void
     let overview: () -> Void
@@ -257,7 +263,7 @@ private struct ViewerContent: View {
         return PageCanvas(page: page, number: number + 1, total: pages.count,
                           label: number == 0 ? coverLabel : "", memories: memories, caption: caption,
                           onTapSlot: { tapSlot(page, $0) }, onTapNote: { tapNote(page) },
-                          onTapTitle: { tapTitle(page) }, onStar: { star(page) })
+                          onTapTitle: { tapTitle(page) }, onStar: { star(page) }, onTapExtra: tapExtra)
     }
 
     /// First page: "VICTORIA / FEB 14–18"-style line from the book.

@@ -88,6 +88,8 @@ final class ScrapbookPage {
     /// The note written on the page itself (not on a photo).
     var note: String = ""
     var isStarred: Bool = false
+    /// Things stuck on top of the page: map snippets, songs (JSON of [PageExtra]). "" = none.
+    var extrasJSON: String = ""
 
     init(scrapbookID: UUID, order: Int, layout: PageLayout, customFrames: [SlotFrame] = [], slots: [PageSlot] = []) {
         self.scrapbookID = scrapbookID
@@ -117,6 +119,86 @@ final class ScrapbookPage {
 
     /// Keys of the photos/videos on the page, in slot order.
     var keys: [String] { slots.map(\.key).filter { !$0.isEmpty } }
+
+    var extras: [PageExtra] {
+        get { PageExtra.decode(extrasJSON) }
+        set { extrasJSON = PageExtra.encode(newValue) }
+    }
+}
+
+/// Something stuck on a page on top of the photos: a little map of where the page happened, or a
+/// song (a pasted Spotify link). Placed by its centre, as fractions (0-1) of the whole page.
+struct PageExtra: Codable, Equatable, Identifiable {
+    enum Kind: String, Codable { case map, song }
+
+    var id = UUID()
+    var kind: Kind
+    var x: Double = 0.72
+    var y: Double = 0.3
+    /// 0.7 to 1.5 of the normal size.
+    var scale: Double = 1
+    var tilt: Double = 3
+    /// Map: the place shown when the page has no photos with a place.
+    var latitude: Double?
+    var longitude: Double?
+    /// Song: the Spotify link ("https://open.spotify.com/track/…").
+    var link: String = ""
+    /// Song: its name, and the cover picture's address, as Spotify's public page gives them.
+    var title: String = ""
+    var artworkURL: String = ""
+
+    static let maxPerPage = 6
+
+    /// Kept on the page and within size limits (an edited backup file can't break a page).
+    var clamped: PageExtra {
+        var copy = self
+        copy.x = min(0.95, max(0.05, x.isFinite ? x : 0.5))
+        copy.y = min(0.95, max(0.05, y.isFinite ? y : 0.5))
+        copy.scale = min(1.5, max(0.7, scale.isFinite ? scale : 1))
+        copy.tilt = min(12, max(-12, tilt.isFinite ? tilt : 0))
+        if kind == .song {
+            if SpotifyLink(copy.link) == nil { copy.link = "" }
+            if !(copy.artworkURL.hasPrefix("https://") && URL(string: copy.artworkURL) != nil) { copy.artworkURL = "" }
+            copy.title = String(copy.title.prefix(120))
+        }
+        return copy
+    }
+
+    static func decode(_ json: String) -> [PageExtra] {
+        guard !json.isEmpty, let data = json.data(using: .utf8) else { return [] }
+        let extras = (try? JSONDecoder().decode([PageExtra].self, from: data)) ?? []
+        return Array(extras.map(\.clamped).filter { $0.kind != .song || !$0.link.isEmpty }.prefix(maxPerPage))
+    }
+
+    static func encode(_ extras: [PageExtra]) -> String {
+        guard !extras.isEmpty else { return "" }
+        return (try? JSONEncoder().encode(extras)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+}
+
+/// A Spotify share link, checked: only open.spotify.com tracks, albums, playlists and episodes.
+struct SpotifyLink: Equatable {
+    enum Kind: String { case track, album, playlist, episode }
+    let kind: Kind
+    let id: String
+
+    init?(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed), url.scheme == "https", url.host() == "open.spotify.com" else { return nil }
+        // "/track/ID", or "/intl-de/track/ID".
+        var parts = url.pathComponents.filter { $0 != "/" }
+        if parts.first?.hasPrefix("intl-") == true { parts.removeFirst() }
+        guard parts.count >= 2, let kind = Kind(rawValue: parts[0]) else { return nil }
+        let id = parts[1]
+        guard (10...40).contains(id.count), id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
+        self.kind = kind
+        self.id = id
+    }
+
+    /// The tidy link that is saved.
+    var url: URL { URL(string: "https://open.spotify.com/\(kind.rawValue)/\(id)")! }
+    /// Spotify's own small player.
+    var embedURL: URL { URL(string: "https://open.spotify.com/embed/\(kind.rawValue)/\(id)")! }
 }
 
 /// One spot on a page: a photo or video (or empty) and the note attached to it.
