@@ -31,6 +31,9 @@ final class Visit {
     var statusRaw: String = Status.pending.rawValue
     /// How the visit was noticed. Has a default so existing visits keep working (no migration needed).
     var sourceRaw: String = Source.visit.rawValue
+    /// Kind of place from Apple Maps, e.g. "MKPOICategoryCafe" (see PlaceKind). Empty if unknown.
+    /// Used by "For you" to find places like the ones you rate highly. Has a default, so no migration.
+    var categoryRaw: String = ""
 
     init(coordinate: CLLocationCoordinate2D, arrival: Date, departure: Date) {
         self.latitude = coordinate.latitude

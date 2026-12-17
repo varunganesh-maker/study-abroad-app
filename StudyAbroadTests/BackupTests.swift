@@ -19,7 +19,7 @@ struct BackupTests {
 
     private func freshContext() throws -> ModelContext {
         let container = try ModelContainer(
-            for: MemoryEntry.self, Visit.self,
+            for: MemoryEntry.self, Visit.self, WantToGoPlace.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         containers.all.append(container)
@@ -144,6 +144,45 @@ struct BackupTests {
         #expect(result.memoriesAdded == 0)
         #expect(Backup.isValidNoteKey(noteKey))
         #expect(!Backup.isValidNoteKey("note-../../x"))
+    }
+
+    @Test func wantToGoListAndPlaceKindsSurviveABackup() throws {
+        let phone = try freshContext()
+        let visit = Visit(coordinate: sydney, arrival: noon, departure: noon.addingTimeInterval(3_600))
+        visit.placeName = "AP Bakery"
+        visit.rating = 9.2
+        visit.statusRaw = Visit.Status.saved.rawValue
+        visit.categoryRaw = "MKPOICategoryBakery"
+        phone.insert(visit)
+        phone.insert(WantToGoPlace(name: "Patricia Coffee Brewers", category: "MKPOICategoryCafe",
+                                   coordinate: CLLocationCoordinate2D(latitude: -37.8136, longitude: 144.9631),
+                                   city: "Melbourne"))
+        try phone.save()
+
+        let file = try BackupFile.decode(try Backup.make(context: phone).encoded())
+        let newPhone = try freshContext()
+        _ = Backup.restore(file, into: newPhone)
+        _ = Backup.restore(file, into: newPhone) // twice: no duplicates
+
+        let saved = try newPhone.fetch(FetchDescriptor<WantToGoPlace>())
+        #expect(saved.map(\.name) == ["Patricia Coffee Brewers"])
+        #expect(saved.first?.city == "Melbourne")
+        let visits = try newPhone.fetch(FetchDescriptor<Visit>())
+        #expect(visits.map(\.categoryRaw) == ["MKPOICategoryBakery"])
+    }
+
+    @Test func backupsFromBeforeRecommendationsStillOpen() throws {
+        // A backup written before "For you": no want-to-go list, no place kinds.
+        let old = """
+        {"version":1,"exportedAt":0,"memories":[],"visits":[{"latitude":-33.8568,"longitude":151.2153,\
+        "arrival":0,"departure":3600,"placeName":"AP Bakery","rating":9,"recap":"","status":"saved"}]}
+        """
+        let file = try BackupFile.decode(Data(old.utf8))
+        #expect(file.wantToGo == nil)
+        #expect(file.visits.first?.category == nil)
+        let phone = try freshContext()
+        let result = Backup.restore(file, into: phone)
+        #expect(result.visitsAdded == 1)
     }
 
     @Test func rejectsAFileThatIsNotABackup() {

@@ -100,6 +100,7 @@ final class VisitMonitor {
                 if let name = place.name { old.placeName = name }
                 old.area = place.area
                 old.city = place.city
+                if let category = place.category { old.categoryRaw = category }
                 try? context.save()
             }
             return
@@ -118,6 +119,7 @@ final class VisitMonitor {
             }
             visit.area = place.area
             visit.city = place.city
+            if let category = place.category { visit.categoryRaw = category }
             try? context.save()
             if !manual { Self.notify(about: visit) }
         }
@@ -139,6 +141,7 @@ final class VisitMonitor {
                 visit.placeName = name
                 visit.area = place.area
                 visit.city = place.city
+                if let category = place.category { visit.categoryRaw = category }
                 try? context.save()
             }
         }
