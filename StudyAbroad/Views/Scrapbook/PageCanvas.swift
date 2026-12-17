@@ -253,6 +253,11 @@ private struct ExtraOnPage: View {
     let onMove: (PageExtra) -> Void
     @State private var drag: CGSize = .zero
 
+    private var handleShift: CGSize {
+        let base = PageExtraView.baseSize(extra.kind)
+        return CGSize(width: base.width * (1 - extra.scale) / 2, height: base.height * (1 - extra.scale) / 2)
+    }
+
     var body: some View {
         let size = PageCanvas.size
         PageExtraView(extra: extra, points: points, place: extra.kind == .map ? extra.title : "")
@@ -263,7 +268,8 @@ private struct ExtraOnPage: View {
                         .foregroundStyle(ScrapColors.ink)
                         .frame(width: 22, height: 22)
                         .background(Color(hex: 0xEFC986), in: Circle())
-                        .offset(x: -8, y: -8)
+                        // Follows the corner when the thing is made bigger or smaller.
+                        .offset(x: -8 + handleShift.width, y: -8 + handleShift.height)
                         .accessibilityHidden(true)
                 }
             }

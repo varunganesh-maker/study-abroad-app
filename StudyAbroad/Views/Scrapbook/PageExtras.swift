@@ -241,7 +241,7 @@ struct TicketStubView: View {
     private var colors: (paper: Color, ink: Color, accent: Color) {
         switch style {
         case .boarding: (Color(hex: 0x1C2A38), Color(hex: 0xF4EBDA), Color(hex: 0xEFC986))
-        case .train: (ScrapColors.kraftShade, ScrapColors.ink, Color(hex: 0x70491E))
+        case .train: (Color(hex: 0xC4A574), ScrapColors.ink, Color(hex: 0x5A3A16))
         case .event: (Color(hex: 0xEFC986), ScrapColors.ink, Color(hex: 0x1C2A38))
         case .museum: (Color(hex: 0xFBF8F1), ScrapColors.ink, Color(hex: 0x70491E))
         }
@@ -339,9 +339,9 @@ struct AddStubView: View {
                 }
                 Section("Look") {
                     Picker("Look", selection: $style) {
-                        ForEach(StubStyle.allCases, id: \.self) { Text($0.name).tag($0) }
+                        ForEach(StubStyle.allCases, id: \.self) { Label($0.name, systemImage: $0.symbol).tag($0) }
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu)
                 }
                 Section {
                     TextField(placeholder.title, text: $title)
@@ -502,7 +502,7 @@ struct AddSongView: View {
                     }
                 } else if failed {
                     Section {
-                        Text("That doesn't look like a Spotify link. Copy it from Spotify's Share menu and try again.")
+                        Text("Spotify doesn't know that link. Copy it from Spotify's Share menu and try again (you need to be online).")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -541,7 +541,11 @@ struct AddSongView: View {
             if !Task.isCancelled { failed = true }
             return
         }
-        let info = await SpotifyInfo.lookUp(link)
+        // Spotify only knows real links: a made-up or broken id gets no name back.
+        guard let info = await SpotifyInfo.lookUp(link), info.title?.isEmpty == false else {
+            if !Task.isCancelled { failed = true }
+            return
+        }
         if !Task.isCancelled { found = (link, info) }
     }
 

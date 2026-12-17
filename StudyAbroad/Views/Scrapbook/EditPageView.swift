@@ -204,7 +204,15 @@ struct EditPageView: View {
     private func add(_ extra: PageExtra) {
         var extras = page.extras
         guard extras.count < PageExtra.maxPerPage else { return }
-        extras.append(extra)
+        var placed = extra
+        // Don't drop it right on top of one already there: step down-right until the spot is free.
+        var tries = 0
+        while tries < 6, extras.contains(where: { abs($0.x - placed.x) < 0.12 && abs($0.y - placed.y) < 0.1 }) {
+            placed.x = placed.x + 0.14 > 0.85 ? 0.2 : placed.x + 0.14
+            placed.y = placed.y + 0.11 > 0.85 ? 0.3 : placed.y + 0.11
+            tries += 1
+        }
+        extras.append(placed.clamped)
         page.extras = extras
         try? context.save()
     }
