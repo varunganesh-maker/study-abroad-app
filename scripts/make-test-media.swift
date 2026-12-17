@@ -10,6 +10,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 let out = CommandLine.arguments[1]
+try! FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
 // Sydney Opera House-ish
 let lat = -33.8568, lon = 151.2153
 
