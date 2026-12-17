@@ -92,7 +92,9 @@ StudyAbroad/
                             trip page): ScrapbooksView, NewScrapbookFlow (start, pick media, more dates, base
                             template, make your own, fill), ScrapbookViewer (page curl, 1/2 pages, Fill a page,
                             Page overview), PageCanvas (draws a kraft page), EditPageView (change layout, edit
-                            photo: move/swap/replace/remove), AddNoteView (matched notes, write a note), ScrapbookTheme
+                            photo: move/swap/replace/remove), AddNoteView (matched notes, write a note), ScrapbookTheme,
+                            PageExtras (things stuck on a page, `ScrapbookPage.extrasJSON`: map snippet, Spotify song
+                            via oEmbed + embed player, stickers (`StickerCatalog`), ticket stubs (`StubStyle`))
     CameraPicker, LocationPickerView, PermissionView, AssetThumbnail (also draws note cards)
 StudyAbroadTests/           unit tests (Swift Testing), no photos needed; CI runs these
 StudyAbroadUITests/         UI tests (XCTest) driving the app; need photos in the simulator

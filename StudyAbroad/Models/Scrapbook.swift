@@ -129,7 +129,7 @@ final class ScrapbookPage {
 /// Something stuck on a page on top of the photos: a little map of where the page happened, or a
 /// song (a pasted Spotify link). Placed by its centre, as fractions (0-1) of the whole page.
 struct PageExtra: Codable, Equatable, Identifiable {
-    enum Kind: String, Codable { case map, song }
+    enum Kind: String, Codable { case map, song, sticker, stub }
 
     var id = UUID()
     var kind: Kind
@@ -146,8 +146,13 @@ struct PageExtra: Codable, Equatable, Identifiable {
     /// Song: its name, and the cover picture's address, as Spotify's public page gives them.
     var title: String = ""
     var artworkURL: String = ""
+    /// Sticker: which one (`StickerCatalog`), kept in `title`. Ticket stub: its look, the small
+    /// line under the title ("SYD → MEL", "Row F · Seat 12") and its date.
+    var style: String?
+    var detail: String?
+    var date: Date?
 
-    static let maxPerPage = 6
+    static let maxPerPage = 12
 
     /// Kept on the page and within size limits (an edited backup file can't break a page).
     var clamped: PageExtra {
@@ -161,18 +166,118 @@ struct PageExtra: Codable, Equatable, Identifiable {
             if !(copy.artworkURL.hasPrefix("https://") && URL(string: copy.artworkURL) != nil) { copy.artworkURL = "" }
             copy.title = String(copy.title.prefix(120))
         }
+        if kind == .stub {
+            copy.title = String(copy.title.prefix(40))
+            copy.detail = copy.detail.map { String($0.prefix(40)) }
+            if StubStyle(rawValue: copy.style ?? "") == nil { copy.style = StubStyle.boarding.rawValue }
+        }
         return copy
     }
 
     static func decode(_ json: String) -> [PageExtra] {
         guard !json.isEmpty, let data = json.data(using: .utf8) else { return [] }
         let extras = (try? JSONDecoder().decode([PageExtra].self, from: data)) ?? []
-        return Array(extras.map(\.clamped).filter { $0.kind != .song || !$0.link.isEmpty }.prefix(maxPerPage))
+        return Array(extras.map(\.clamped).filter { extra in
+            switch extra.kind {
+            case .song: !extra.link.isEmpty
+            case .sticker: StickerCatalog.sticker(extra.title) != nil
+            case .map, .stub: true
+            }
+        }.prefix(maxPerPage))
     }
 
     static func encode(_ extras: [PageExtra]) -> String {
         guard !extras.isEmpty else { return "" }
         return (try? JSONEncoder().encode(extras)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+}
+
+/// The four ticket stub looks (designed to match the Field Journal: navy, gold, kraft, paper).
+enum StubStyle: String, CaseIterable {
+    case boarding, train, event, museum
+
+    var name: String {
+        switch self {
+        case .boarding: "Boarding pass"
+        case .train: "Train"
+        case .event: "Event"
+        case .museum: "Museum"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .boarding: "airplane"
+        case .train: "tram.fill"
+        case .event: "music.note"
+        case .museum: "building.columns"
+        }
+    }
+
+    var header: String {
+        switch self {
+        case .boarding: "BOARDING PASS"
+        case .train: "RAIL TICKET"
+        case .event: "ADMIT ONE"
+        case .museum: "ADMISSION"
+        }
+    }
+}
+
+/// Stickers you can put on a page, in four sets. A sticker is stored by its id, so the set can
+/// grow without changing saved pages.
+enum StickerCatalog {
+    enum Shape { case badge, word, doodle }
+
+    struct Sticker: Identifiable, Equatable {
+        let id: String
+        /// SF Symbol for badges and doodles; the words for word stickers.
+        let content: String
+        let shape: Shape
+        let label: String
+    }
+
+    static let sets: [(name: String, stickers: [Sticker])] = [
+        ("Travel", [
+            .init(id: "plane", content: "airplane", shape: .badge, label: "Plane"),
+            .init(id: "suitcase", content: "suitcase.fill", shape: .badge, label: "Suitcase"),
+            .init(id: "camera", content: "camera.fill", shape: .badge, label: "Camera"),
+            .init(id: "pin", content: "mappin.and.ellipse", shape: .badge, label: "Pin"),
+            .init(id: "compass", content: "safari.fill", shape: .badge, label: "Compass"),
+            .init(id: "globe", content: "globe.asia.australia.fill", shape: .badge, label: "Globe"),
+            .init(id: "ferry", content: "ferry.fill", shape: .badge, label: "Ferry"),
+            .init(id: "car", content: "car.fill", shape: .badge, label: "Road trip"),
+        ]),
+        ("Australia", [
+            .init(id: "sun", content: "sun.max.fill", shape: .badge, label: "Sun"),
+            .init(id: "wave", content: "water.waves", shape: .badge, label: "Surf"),
+            .init(id: "beach", content: "beach.umbrella.fill", shape: .badge, label: "Beach"),
+            .init(id: "leaf", content: "leaf.fill", shape: .badge, label: "Gum leaf"),
+            .init(id: "bird", content: "bird.fill", shape: .badge, label: "Bird"),
+            .init(id: "fish", content: "fish.fill", shape: .badge, label: "Reef"),
+            .init(id: "gday", content: "G'day", shape: .word, label: "G'day"),
+            .init(id: "noworries", content: "No worries", shape: .word, label: "No worries"),
+        ]),
+        ("Words", [
+            .init(id: "bestday", content: "Best day", shape: .word, label: "Best day"),
+            .init(id: "wish", content: "Wish you were here", shape: .word, label: "Wish you were here"),
+            .init(id: "again", content: "Again!", shape: .word, label: "Again!"),
+            .init(id: "firsts", content: "Firsts", shape: .word, label: "Firsts"),
+            .init(id: "homesick", content: "Missing home", shape: .word, label: "Missing home"),
+            .init(id: "memory", content: "Remember this", shape: .word, label: "Remember this"),
+        ]),
+        ("Doodles", [
+            .init(id: "star", content: "star.fill", shape: .doodle, label: "Star"),
+            .init(id: "heart", content: "heart.fill", shape: .doodle, label: "Heart"),
+            .init(id: "sparkles", content: "sparkles", shape: .doodle, label: "Sparkles"),
+            .init(id: "arrow", content: "arrow.turn.right.down", shape: .doodle, label: "Arrow"),
+            .init(id: "scribble", content: "scribble.variable", shape: .doodle, label: "Scribble"),
+            .init(id: "smile", content: "face.smiling", shape: .doodle, label: "Smile"),
+        ]),
+    ]
+
+    static func sticker(_ id: String) -> Sticker? {
+        sets.lazy.flatMap(\.stickers).first { $0.id == id }
     }
 }
 

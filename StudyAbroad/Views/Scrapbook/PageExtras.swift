@@ -17,15 +17,21 @@ struct PageExtraView: View {
         switch kind {
         case .map: CGSize(width: 118, height: 120)
         case .song: CGSize(width: 168, height: 62)
+        case .sticker: CGSize(width: 64, height: 64)
+        case .stub: CGSize(width: 176, height: 80)
         }
     }
 
     var body: some View {
-        let size = Self.baseSize(extra.kind)
+        let size = StickerCatalog.sticker(extra.title)?.shape == .word && extra.kind == .sticker
+            ? CGSize(width: 140, height: 40) : Self.baseSize(extra.kind)
         Group {
             switch extra.kind {
             case .map: MapSnippetCard(points: mapPoints, place: place)
             case .song: SongCard(extra: extra)
+            case .sticker:
+                if let sticker = StickerCatalog.sticker(extra.title) { StickerView(sticker: sticker) }
+            case .stub: TicketStubView(extra: extra)
             }
         }
         .frame(width: size.width, height: size.height)
@@ -137,6 +143,248 @@ enum MapSnippetRenderer {
         if cache.count > 60 { cache.removeAll() }
         cache[key] = image
         return image
+    }
+}
+
+// MARK: Stickers
+
+/// A die-cut sticker: a navy badge with a gold picture, a gold word label, or an ink doodle drawn
+/// straight on the paper. Each has the white cut edge real stickers have.
+struct StickerView: View {
+    let sticker: StickerCatalog.Sticker
+
+    var body: some View {
+        Group {
+            switch sticker.shape {
+            case .badge:
+                Image(systemName: sticker.content)
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(Color(hex: 0xEFC986))
+                    .frame(width: 56, height: 56)
+                    .background(Color(hex: 0x1C2A38), in: Circle())
+                    .overlay(Circle().strokeBorder(Color(hex: 0xEFC986).opacity(0.5), lineWidth: 1).padding(4))
+                    .padding(3)
+                    .background(Color(hex: 0xFBF8F1), in: Circle())
+            case .word:
+                Text(sticker.content)
+                    .font(ScrapFont.hand(sticker.content.count > 12 ? 16 : 21))
+                    .foregroundStyle(ScrapColors.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color(hex: 0xEFC986), in: Capsule())
+                    .padding(3)
+                    .background(Color(hex: 0xFBF8F1), in: Capsule())
+            case .doodle:
+                Image(systemName: sticker.content)
+                    .font(.system(size: 34, weight: .regular))
+                    .foregroundStyle(ScrapColors.ink.opacity(0.85))
+            }
+        }
+        .shadow(color: .black.opacity(sticker.shape == .doodle ? 0 : 0.3), radius: 2, y: 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Sticker: \(sticker.label)")
+    }
+}
+
+/// "+ Sticker": four sets, tap one to stick it on the page.
+struct StickerPickerView: View {
+    let onPick: (StickerCatalog.Sticker) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var set = 0
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                Picker("Set", selection: $set) {
+                    ForEach(StickerCatalog.sets.indices, id: \.self) { Text(StickerCatalog.sets[$0].name).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 14)], spacing: 18) {
+                        ForEach(StickerCatalog.sets[set].stickers) { sticker in
+                            Button {
+                                onPick(sticker)
+                                dismiss()
+                            } label: {
+                                StickerView(sticker: sticker)
+                                    .frame(width: 96, height: 76)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("sticker-\(sticker.id)")
+                        }
+                    }
+                    .padding(.vertical, 12)
+                }
+                .background(KraftPaper(), in: RoundedRectangle(cornerRadius: 8))
+            }
+            .padding(16)
+            .navigationTitle("Stickers")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationBackground(.white)
+        .lightSheet()
+    }
+}
+
+// MARK: Ticket stubs
+
+/// A torn-off ticket: notched edges, a dashed tear line, a big title and a small detail line.
+struct TicketStubView: View {
+    let extra: PageExtra
+
+    private var style: StubStyle { StubStyle(rawValue: extra.style ?? "") ?? .boarding }
+
+    private var colors: (paper: Color, ink: Color, accent: Color) {
+        switch style {
+        case .boarding: (Color(hex: 0x1C2A38), Color(hex: 0xF4EBDA), Color(hex: 0xEFC986))
+        case .train: (ScrapColors.kraftShade, ScrapColors.ink, Color(hex: 0x70491E))
+        case .event: (Color(hex: 0xEFC986), ScrapColors.ink, Color(hex: 0x1C2A38))
+        case .museum: (Color(hex: 0xFBF8F1), ScrapColors.ink, Color(hex: 0x70491E))
+        }
+    }
+
+    var body: some View {
+        let c = colors
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(style.header)
+                    .font(.system(size: 8, weight: .bold).width(.expanded))
+                    .kerning(1)
+                    .foregroundStyle(c.accent)
+                Text(extra.title.isEmpty ? style.name : extra.title)
+                    .font(.system(size: 17, weight: .semibold, design: .serif))
+                    .foregroundStyle(c.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                if let detail = extra.detail, !detail.isEmpty {
+                    Text(detail)
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(c.ink.opacity(0.85))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Tear line.
+            Rectangle()
+                .fill(.clear)
+                .frame(width: 1)
+                .overlay(Line().stroke(c.ink.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+                .padding(.vertical, 8)
+            VStack(spacing: 4) {
+                Image(systemName: style.symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(c.accent)
+                if let date = extra.date {
+                    Text(date.formatted(.dateTime.day().month(.abbreviated)).uppercased())
+                        .font(.system(size: 9, weight: .bold).width(.expanded))
+                        .foregroundStyle(c.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+            }
+            .frame(width: 46)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(c.paper)
+        // Even-odd fill cuts the notches out.
+        .clipShape(TicketShape(), style: FillStyle(eoFill: true))
+        .shadow(color: .black.opacity(0.3), radius: 3, y: 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Ticket: \(extra.title.isEmpty ? style.name : extra.title)\(extra.detail.map { ", \($0)" } ?? "")")
+    }
+
+    private struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { $0.move(to: CGPoint(x: rect.midX, y: rect.minY)); $0.addLine(to: CGPoint(x: rect.midX, y: rect.maxY)) }
+        }
+    }
+}
+
+/// A ticket: a rectangle with half-circle notches at the tear line, top and bottom.
+struct TicketShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let notch: CGFloat = 6
+        let tearX = rect.maxX - 46.5
+        var path = Path(roundedRect: rect, cornerRadius: 3)
+        path.addEllipse(in: CGRect(x: tearX - notch, y: rect.minY - notch, width: notch * 2, height: notch * 2))
+        path.addEllipse(in: CGRect(x: tearX - notch, y: rect.maxY - notch, width: notch * 2, height: notch * 2))
+        return path
+    }
+}
+
+/// "+ Ticket stub": pick a look, fill in the lines, see it as you type.
+struct AddStubView: View {
+    let onAdd: (PageExtra) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var style = StubStyle.boarding
+    @State private var title = ""
+    @State private var detail = ""
+    @State private var date = Date.now
+    @State private var hasDate = true
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TicketStubView(extra: stub)
+                        .frame(width: 240, height: 100)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .listRowBackground(ScrapColors.kraft)
+                }
+                Section("Look") {
+                    Picker("Look", selection: $style) {
+                        ForEach(StubStyle.allCases, id: \.self) { Text($0.name).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Section {
+                    TextField(placeholder.title, text: $title)
+                        .accessibilityIdentifier("stubTitle")
+                    TextField(placeholder.detail, text: $detail)
+                    Toggle("Date", isOn: $hasDate)
+                    if hasDate { DatePicker("On", selection: $date, displayedComponents: .date) }
+                } header: {
+                    Text("On the ticket")
+                }
+            }
+            .navigationTitle("Ticket stub")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add") {
+                        onAdd(stub)
+                        dismiss()
+                    }
+                    .bold()
+                    .accessibilityIdentifier("addStub")
+                }
+            }
+        }
+        .lightSheet()
+    }
+
+    private var placeholder: (title: String, detail: String) {
+        switch style {
+        case .boarding: ("Sydney → Melbourne", "QF 425 · Seat 14A")
+        case .train: ("Central → Katoomba", "Blue Mountains Line")
+        case .event: ("Sydney Opera House", "Row F · Seat 12")
+        case .museum: ("Art Gallery of NSW", "General admission")
+        }
+    }
+
+    private var stub: PageExtra {
+        PageExtra(kind: .stub, x: 0.34, y: 0.6, tilt: -4,
+                  title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+                  style: style.rawValue,
+                  detail: detail.trimmingCharacters(in: .whitespacesAndNewlines),
+                  date: hasDate ? date : nil).clamped
     }
 }
 

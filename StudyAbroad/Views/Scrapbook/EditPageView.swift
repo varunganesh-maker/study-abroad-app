@@ -22,6 +22,8 @@ struct EditPageView: View {
     @State private var newTitle = ""
     @State private var confirmingDelete = false
     @State private var addingSong = false
+    @State private var addingSticker = false
+    @State private var addingStub = false
     @State private var chosenExtra: PageExtra?
     @State private var noPlaceForMap = false
 
@@ -83,6 +85,15 @@ struct EditPageView: View {
                                 .accessibilityIdentifier("addSongButton")
                         }
                         .disabled(page.extras.count >= PageExtra.maxPerPage)
+                        HStack(spacing: 10) {
+                            Button { addingSticker = true } label: { Text("+ Sticker").frame(maxWidth: .infinity) }
+                                .buttonStyle(JournalSecondaryButtonStyle())
+                                .accessibilityIdentifier("addStickerButton")
+                            Button { addingStub = true } label: { Text("+ Ticket stub").frame(maxWidth: .infinity) }
+                                .buttonStyle(JournalSecondaryButtonStyle())
+                                .accessibilityIdentifier("addStubButton")
+                        }
+                        .disabled(page.extras.count >= PageExtra.maxPerPage)
                         if book.period != nil {
                             Button("+ Add from before/after these dates") { adding = AddRequest(extended: true) }
                                 .font(.subheadline.weight(.semibold))
@@ -135,7 +146,18 @@ struct EditPageView: View {
         .sheet(isPresented: $addingSong) {
             AddSongView { song in add(song) }
         }
-        .confirmationDialog(chosenExtra?.kind == .song ? "Song" : "Map", isPresented: Binding(
+        .sheet(isPresented: $addingSticker) {
+            StickerPickerView { sticker in
+                // A little scatter, so several stickers don't land exactly on top of each other.
+                let n = Double(page.extras.count % 5)
+                add(PageExtra(kind: .sticker, x: 0.25 + n * 0.12, y: 0.42 + (n.truncatingRemainder(dividingBy: 2)) * 0.1,
+                              tilt: n.truncatingRemainder(dividingBy: 2) == 0 ? -6 : 5, title: sticker.id))
+            }
+        }
+        .sheet(isPresented: $addingStub) {
+            AddStubView { stub in add(stub) }
+        }
+        .confirmationDialog(extraName(chosenExtra), isPresented: Binding(
             get: { chosenExtra != nil }, set: { if !$0 { chosenExtra = nil } }), titleVisibility: .visible,
                             presenting: chosenExtra) { extra in
             Button("Bigger") { var e = extra; e.scale += 0.15; update(e.clamped) }
@@ -169,6 +191,15 @@ struct EditPageView: View {
     @AppStorage(JournalSettings.themeKey) private var themeRaw = "dark"
 
     // MARK: Maps and songs
+
+    private func extraName(_ extra: PageExtra?) -> String {
+        switch extra?.kind {
+        case .song: "Song"
+        case .sticker: "Sticker"
+        case .stub: "Ticket stub"
+        default: "Map"
+        }
+    }
 
     private func add(_ extra: PageExtra) {
         var extras = page.extras

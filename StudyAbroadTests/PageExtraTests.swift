@@ -40,8 +40,24 @@ struct PageExtraTests {
         #expect(decoded[1].title == "Song")
     }
 
-    @Test func atMostSixPerPage() {
-        let many = (0..<10).map { _ in PageExtra(kind: .map) }
+    @Test func stickersAndStubsAreChecked() {
+        let good = PageExtra(kind: .sticker, title: "gday")
+        let unknown = PageExtra(kind: .sticker, title: "nope")
+        let stub = PageExtra(kind: .stub, title: String(repeating: "x", count: 99), style: "fancy",
+                             detail: "Row F · Seat 12", date: Date(timeIntervalSince1970: 0))
+
+        let decoded = PageExtra.decode(PageExtra.encode([good, unknown, stub]))
+
+        #expect(decoded.map(\.kind) == [.sticker, .stub])
+        #expect(decoded[1].title.count == 40)
+        #expect(decoded[1].style == StubStyle.boarding.rawValue)
+        #expect(decoded[1].detail == "Row F · Seat 12")
+        #expect(decoded[1].date == Date(timeIntervalSince1970: 0))
+        #expect(StickerCatalog.sets.flatMap(\.stickers).count == Set(StickerCatalog.sets.flatMap(\.stickers).map(\.id)).count)
+    }
+
+    @Test func atMostTwelvePerPage() {
+        let many = (0..<20).map { _ in PageExtra(kind: .map) }
         #expect(PageExtra.decode(PageExtra.encode(many)).count == PageExtra.maxPerPage)
         #expect(PageExtra.decode("").isEmpty)
         #expect(PageExtra.decode("not json").isEmpty)
