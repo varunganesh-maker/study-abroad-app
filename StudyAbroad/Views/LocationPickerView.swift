@@ -10,6 +10,8 @@ struct LocationPickerView: View {
     @State private var center: CLLocationCoordinate2D?
     @State private var query = ""
     @State private var notFound = false
+    /// Matches for what you searched; tap one to move the map there.
+    @State private var results: [MKMapItem] = []
 
     init(start: CLLocationCoordinate2D?, onPick: @escaping (CLLocationCoordinate2D) -> Void) {
         self.start = start
@@ -40,15 +42,11 @@ struct LocationPickerView: View {
                         .accessibilityHidden(true)
                 }
                 .overlay(alignment: .top) {
-                    Text("Move the map to put the pin where it happened")
-                        .font(.footnote)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(.regularMaterial, in: Capsule())
-                        .padding(.top, 10)
+                    if results.isEmpty { hint } else { resultList }
                 }
                 .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                             prompt: "Search a place, e.g. Bondi Beach")
+                .onChange(of: query) { _, new in if new.isEmpty { results = [] } }
                 .onSubmit(of: .search) { Task { await search() } }
                 .alert("Couldn't find \"\(query)\"", isPresented: $notFound) {
                     Button("OK", role: .cancel) {}
@@ -73,7 +71,42 @@ struct LocationPickerView: View {
         }
     }
 
-    /// Jumps the map to the first Apple Maps match for what you typed (only the words and the map area are sent).
+    private var hint: some View {
+                    Text("Move the map to put the pin where it happened")
+                        .font(.footnote)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(.top, 10)
+                }
+    }
+
+    private var resultList: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(results.enumerated()), id: \.offset) { index, item in
+                Button {
+                    move(to: item)
+                    results = []
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.name ?? "Place").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                        if let address = item.placemark.title, address != item.name {
+                            Text(address).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                }
+                if index < results.count - 1 { Divider() }
+            }
+        }
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+    }
+
+    /// Jumps the map to the best Apple Maps match and lists up to 5 for what you typed (only the words and the map area are sent).
     private func search() async {
         let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
@@ -82,10 +115,17 @@ struct LocationPickerView: View {
         if let center {
             request.region = MKCoordinateRegion(center: center, latitudinalMeters: 200_000, longitudinalMeters: 200_000)
         }
-        guard let item = try? await MKLocalSearch(request: request).start().mapItems.first else {
+        let items = (try? await MKLocalSearch(request: request).start().mapItems) ?? []
+        guard let first = items.first else {
             notFound = true
             return
         }
+        // Jump to the best match, and list the others in case it's a different "Bondi".
+        move(to: first)
+        results = items.count > 1 ? Array(items.prefix(5)) : []
+    }
+
+    private func move(to item: MKMapItem) {
         let spot = item.placemark.coordinate
         position = .region(MKCoordinateRegion(center: spot, span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)))
         center = spot

@@ -231,12 +231,10 @@ struct AddSongView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
-                        .onSubmit { Task { await look() } }
                         .accessibilityIdentifier("spotifyLinkField")
                     if UIPasteboard.general.hasURLs || UIPasteboard.general.hasStrings {
                         Button("Paste from clipboard") {
                             text = UIPasteboard.general.url?.absoluteString ?? UIPasteboard.general.string ?? ""
-                            Task { await look() }
                         }
                     }
                 } header: {
@@ -275,7 +273,15 @@ struct AddSongView: View {
                     .accessibilityIdentifier("addSong")
                 }
             }
-            .onChange(of: text) { _, _ in found = nil; failed = false }
+            // Looks the link up as soon as you paste or stop typing (no Return needed).
+            .task(id: text) {
+                found = nil
+                failed = false
+                guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                guard !Task.isCancelled else { return }
+                await look()
+            }
         }
         .lightSheet()
     }
@@ -284,15 +290,15 @@ struct AddSongView: View {
         looking = true
         defer { looking = false }
         guard let link = await SpotifyInfo.resolve(text) else {
-            failed = true
+            if !Task.isCancelled { failed = true }
             return
         }
         let info = await SpotifyInfo.lookUp(link)
-        found = (link, info)
+        if !Task.isCancelled { found = (link, info) }
     }
 
     private func extra(_ link: SpotifyLink, _ info: SpotifyInfo.Info?) -> PageExtra {
-        PageExtra(kind: .song, x: 0.66, y: 0.2, tilt: -3, link: link.url.absoluteString,
+        PageExtra(kind: .song, x: 0.62, y: 0.52, tilt: -3, link: link.url.absoluteString,
                   title: info?.title ?? "", artworkURL: info?.thumbnail_url ?? "").clamped
     }
 }
@@ -327,6 +333,7 @@ struct SongPlayerSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(.white)
         .lightSheet()
     }
 }

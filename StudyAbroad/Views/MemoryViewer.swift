@@ -48,6 +48,9 @@ struct MemoryViewer: View {
         .overlay(alignment: .top) { topBar }
         .overlay(alignment: .bottom) { caption }
         .environment(\.colorScheme, .dark)
+        // Like stories: no clock on top of the photo (a light sheet opened from here could
+        // leave it black on a dark photo).
+        .statusBarHidden(true)
         .onAppear { video.load(current) }
         .onChange(of: currentID) { _, _ in
             captionExpanded = false
@@ -95,6 +98,7 @@ struct MemoryViewer: View {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark")
                         .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
                         .frame(width: 44, height: 44)
                         .background(.ultraThinMaterial, in: Circle())
                 }
@@ -162,6 +166,7 @@ struct MemoryViewer: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
                 .background(.ultraThinMaterial, in: Circle())
         }
