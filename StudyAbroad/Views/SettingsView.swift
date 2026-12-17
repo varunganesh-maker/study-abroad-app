@@ -65,7 +65,7 @@ struct SettingsView: View {
                     Text("Backup")
                 } footer: {
                     Text(lastBackupText
-                         + " The backup holds your captions, notes, voice notes and ratings (your photos are already in Photos)."
+                         + " The backup holds your captions, notes, voice notes, ratings, trips and scrapbooks (your photos are already in Photos)."
                          + " Save it to iCloud Drive so it's safe if your phone is lost. Restoring never overwrites anything you've changed since.")
                 }
 

@@ -35,9 +35,11 @@ struct AssetThumbnail: View {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
+                        .allowsHitTesting(false) // the clipped-off spill mustn't catch taps
                 }
             }
             .clipped()
+            .contentShape(Rectangle())
             .overlay(alignment: .bottomLeading) {
                 // "▶ 0:24" on videos, as in the mockups. Skipped on tiny thumbnails.
                 if memory.isVideo && width >= 80 {

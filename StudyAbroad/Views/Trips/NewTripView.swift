@@ -116,23 +116,25 @@ private struct NewTripForm: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                ZStack {
-                    JournalLabel("New journal entry")
-                    HStack {
-                        Button(action: cancel) {
-                            HStack(spacing: 6) {
-                                Image(systemName: "chevron.left").font(.subheadline.weight(.semibold))
-                                Text("Trips")
-                            }
+                // Label between the buttons (never under them), as in JournalTopBar.
+                HStack(spacing: 8) {
+                    Button(action: cancel) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "chevron.left").font(.subheadline.weight(.semibold))
+                            Text("Trips")
                         }
-                        .buttonStyle(JournalSecondaryButtonStyle())
-                        Spacer()
-                        Button("Create trip", action: create)
-                            .buttonStyle(JournalPrimaryButtonStyle())
-                            .disabled(!canCreate)
-                            .opacity(canCreate ? 1 : 0.5)
-                            .accessibilityIdentifier("createTrip")
                     }
+                    .buttonStyle(JournalSecondaryButtonStyle())
+                    .fixedSize()
+                    JournalLabel("New journal entry")
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(maxWidth: .infinity)
+                    Button("Create trip", action: create)
+                        .buttonStyle(JournalPrimaryButtonStyle())
+                        .disabled(!canCreate)
+                        .opacity(canCreate ? 1 : 0.5)
+                        .accessibilityIdentifier("createTrip")
+                        .fixedSize()
                 }
                 Text("New trip").font(JournalFont.pageTitle).foregroundStyle(palette.title)
 
@@ -313,15 +315,15 @@ private struct AddLegForm: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                ZStack {
+                HStack(spacing: 8) {
+                    Button("Cancel", action: cancel).buttonStyle(JournalSecondaryButtonStyle()).fixedSize()
                     JournalLabel("New leg")
-                    HStack {
-                        Button("Cancel", action: cancel).buttonStyle(JournalSecondaryButtonStyle())
-                        Spacer()
-                        Button(searching ? "Finding…" : "Add leg", action: add)
-                            .buttonStyle(JournalPrimaryButtonStyle())
-                            .disabled(query.trimmingCharacters(in: .whitespaces).isEmpty || searching)
-                    }
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(maxWidth: .infinity)
+                    Button(searching ? "Finding…" : "Add leg", action: add)
+                        .buttonStyle(JournalPrimaryButtonStyle())
+                        .disabled(query.trimmingCharacters(in: .whitespaces).isEmpty || searching)
+                        .fixedSize()
                 }
                 .padding(.top, 16)
                 Text("Add leg").font(JournalFont.pageTitle).foregroundStyle(palette.title)

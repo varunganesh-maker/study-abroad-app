@@ -7,17 +7,18 @@ import SwiftUI
 /// THE CONTRAST RULE (Varun, Nov 27): a light background always gets dark text and a dark
 /// background always gets light text. The night colours below are dark, so text on them is white.
 enum Theme {
-    /// Deep navy behind the night-style memories map.
-    static let night = Color(red: 0x10 / 255, green: 0x1D / 255, blue: 0x2B / 255)
-    /// The "You're in Sydney" card on the map.
-    static let nightCard = Color(red: 0x24 / 255, green: 0x33 / 255, blue: 0x42 / 255)
+    /// Deep navy behind the night-style memories map (the Field Journal page navy, Dec 2026, so the
+    /// map screens and the journal screens are one colour).
+    static let night = Color(red: 0x13 / 255, green: 0x1A / 255, blue: 0x22 / 255)
+    /// The "You're in Sydney" card on the map (the journal's card navy).
+    static let nightCard = Color(red: 0x1C / 255, green: 0x2A / 255, blue: 0x38 / 255)
     /// Soft lavender for memory pins and the glow around your location.
     static let pin = Color(red: 0x8D / 255, green: 0x8E / 255, blue: 0xFF / 255)
 
     /// The same colours as plain numbers (red, green, blue from 0 to 1), so a unit test can check
     /// that text on them is readable.
-    static let nightRGB = (0x10 / 255.0, 0x1D / 255.0, 0x2B / 255.0)
-    static let nightCardRGB = (0x24 / 255.0, 0x33 / 255.0, 0x42 / 255.0)
+    static let nightRGB = (0x13 / 255.0, 0x1A / 255.0, 0x22 / 255.0)
+    static let nightCardRGB = (0x1C / 255.0, 0x2A / 255.0, 0x38 / 255.0)
 
     /// How readable one colour is on another, from 1 (invisible) to 21 (black on white).
     /// 4.5 or more is the usual bar for normal-size text (WCAG).

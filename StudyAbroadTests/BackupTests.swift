@@ -20,6 +20,7 @@ struct BackupTests {
     private func freshContext() throws -> ModelContext {
         let container = try ModelContainer(
             for: MemoryEntry.self, Visit.self, WantToGoPlace.self, Trip.self, TripLeg.self, ItineraryItem.self, TripHighlight.self, TripDayNote.self,
+            Scrapbook.self, ScrapbookPage.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         containers.all.append(container)
