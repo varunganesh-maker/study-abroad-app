@@ -72,13 +72,12 @@ struct LocationPickerView: View {
     }
 
     private var hint: some View {
-                    Text("Move the map to put the pin where it happened")
-                        .font(.footnote)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(.regularMaterial, in: Capsule())
-                        .padding(.top, 10)
-                }
+        Text("Move the map to put the pin where it happened")
+            .font(.footnote)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(.regularMaterial, in: Capsule())
+            .padding(.top, 10)
     }
 
     private var resultList: some View {
