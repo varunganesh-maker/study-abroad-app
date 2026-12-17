@@ -1,7 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// Root screen: asks for photo access first, then shows the app's tabs (Memories, For you, Ratings, Cities).
+/// Root screen: asks for photo access first, then shows the app's tabs (Memories, For you, Ratings, Trips).
+/// Cities moved off the tab bar (Dec 2026): the magnifier on the map searches them.
 /// Also pops up "You've been here" whenever a detected visit is waiting for a rating.
 struct ContentView: View {
     @Environment(MemoryStore.self) private var store
@@ -32,8 +33,8 @@ struct ContentView: View {
                     RatingsView()
                         .tabItem { Label("Ratings", systemImage: "star") }
                         .badge(waitingVisits.count)
-                    CityListView()
-                        .tabItem { Label("Cities", systemImage: "building.2") }
+                    TripsView()
+                        .tabItem { Label("Trips", systemImage: "airplane") }
                 }
             }
         }
